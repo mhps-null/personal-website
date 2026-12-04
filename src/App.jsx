@@ -73,8 +73,8 @@ function App() {
 
   useEffect(() => {
     document.title = isCustomPcPage
-      ? "Custom PC Build — mharisputras"
-      : "mharisputras's website";
+      ? "Custom PC — mharisputras"
+      : "mharisputras";
   }, [isCustomPcPage]);
 
   return (
