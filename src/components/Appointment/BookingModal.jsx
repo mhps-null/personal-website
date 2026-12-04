@@ -1,7 +1,5 @@
-import { useState } from "react";
-import { motion as Motion, AnimatePresence } from "framer-motion";
+import { useEffect, useRef, useState } from "react";
 
-// Helper: Format "YYYY-MM-DD" into a professional long date string
 const formatDateLong = (dateStr) => {
   if (!dateStr) return "";
   const [y, m, d] = dateStr.split("-").map(Number);
@@ -14,31 +12,17 @@ const formatDateLong = (dateStr) => {
   });
 };
 
-// Official Google Meet Link
 const OFFICIAL_MEET_URL = "https://meet.google.com/son-wahu-bhf";
 const OFFICIAL_MEET_DISPLAY = "meet.google.com/son-wahu-bhf";
-
-// Official Google Meet Multi-Color Logo
-function GoogleMeetIcon({ className = "w-5 h-5 shrink-0" }) {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 45.4 512 421.2" className={className}>
-      <path d="m289.6 256 49.9 57 67.1 42.9 11.7-99.6-11.7-97.3-68.4 37.7z" fill="#00832d" />
-      <path d="M0 346.7v84.8c0 19.4 15.7 35.1 35.1 35.1h84.8l17.6-64.1-17.6-55.8-58.2-17.6z" fill="#0066da" />
-      <path d="M119.9 45.4 0 165.3l61.7 17.6 58.2-17.6 17.3-55.1z" fill="#e94235" />
-      <path d="M119.9 165.3H0v181.4h119.9z" fill="#2684fc" />
-      <path d="M483.3 96.2 406.6 159v196.9l77 63.1c11.5 9 28.4.8 28.4-13.9V109.7c0-14.8-17.2-22.9-28.7-13.5M289.6 256v90.7H119.9v119.9h251.6c19.4 0 35.1-15.7 35.1-35.1v-75.6z" fill="#00ac47" />
-      <path d="M371.5 45.4H119.9v119.9h169.7V256l117-96.9V80.5c0-19.4-15.7-35.1-35.1-35.1" fill="#ffba00" />
-    </svg>
-  );
-}
 
 export default function BookingModal({
   isOpen,
   onClose,
-  bookingDetails, // { date, startTime, endTime, duration }
+  bookingDetails,
   onBookingSuccess,
 }) {
-  const [meetingType, setMeetingType] = useState("online"); // 'online' | 'offline'
+  const dialogRef = useRef(null);
+  const [meetingType, setMeetingType] = useState("online");
   const [copiedMeet, setCopiedMeet] = useState(false);
 
   const [formData, setFormData] = useState({
@@ -54,6 +38,64 @@ export default function BookingModal({
 
   const activeMeetUrl = meetingType === "online" ? OFFICIAL_MEET_URL : null;
 
+  const resetAndNotifyClose = () => {
+    setConfirmedBooking(null);
+    setServerError(null);
+    setFormData({ name: "", email: "", location: "", topic: "", notes: "" });
+    setMeetingType("online");
+    onClose();
+  };
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    if (isOpen && bookingDetails) {
+      if (!dialog.open) {
+        dialog.showModal();
+      }
+    } else if (dialog.open) {
+      dialog.close();
+    }
+  }, [isOpen, bookingDetails]);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog || "closedBy" in HTMLDialogElement.prototype) return;
+
+    const isOutside = (e) => {
+      const r = dialog.getBoundingClientRect();
+      return (
+        e.clientX < r.left ||
+        e.clientX > r.right ||
+        e.clientY < r.top ||
+        e.clientY > r.bottom
+      );
+    };
+
+    let pressedOutside = false;
+    const onPointerDown = (e) => {
+      pressedOutside = isOutside(e);
+    };
+    const onPointerUp = (e) => {
+      if (pressedOutside && isOutside(e)) {
+        dialog.close();
+      }
+      pressedOutside = false;
+    };
+
+    dialog.addEventListener("pointerdown", onPointerDown);
+    dialog.addEventListener("pointerup", onPointerUp);
+    return () => {
+      dialog.removeEventListener("pointerdown", onPointerDown);
+      dialog.removeEventListener("pointerup", onPointerUp);
+    };
+  }, []);
+
+  const handleCloseClick = () => {
+    dialogRef.current?.close();
+  };
+
   const handleCopyMeet = () => {
     navigator.clipboard?.writeText(OFFICIAL_MEET_URL);
     setCopiedMeet(true);
@@ -62,23 +104,32 @@ export default function BookingModal({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!bookingDetails) return;
     setServerError(null);
 
-    // Strict frontend validation: 07:00 to 21:00 WIB
-    const [startH, startM] = (bookingDetails.startTime || "00:00").split(":").map(Number);
-    const [endH, endM] = (bookingDetails.endTime || "00:00").split(":").map(Number);
+    const [startH, startM] = (bookingDetails.startTime || "00:00")
+      .split(":")
+      .map(Number);
+    const [endH, endM] = (bookingDetails.endTime || "00:00")
+      .split(":")
+      .map(Number);
     const startMin = startH * 60 + startM;
     const endMin = endH * 60 + endM;
 
     if (startMin < 420 || endMin > 1260 || startMin >= endMin) {
-      setServerError("Invalid time range. Appointments must be scheduled between 07:00 and 21:00 WIB.");
+      setServerError(
+        "Invalid time range. Appointments must be between 07:00 and 21:00 WIB."
+      );
       return;
     }
 
-    // Strict Anti-Past Check (WIB)
-    const requestedTimestamp = Date.parse(`${bookingDetails.date}T${bookingDetails.startTime}:00+07:00`);
+    const requestedTimestamp = Date.parse(
+      `${bookingDetails.date}T${bookingDetails.startTime}:00+07:00`
+    );
     if (!isNaN(requestedTimestamp) && requestedTimestamp < Date.now() - 60000) {
-      setServerError("This appointment time has already passed. Please choose an upcoming time.");
+      setServerError(
+        "This appointment time has already passed. Please choose an upcoming time."
+      );
       return;
     }
 
@@ -90,7 +141,8 @@ export default function BookingModal({
       topic: formData.topic,
       notes: formData.notes.trim() || undefined,
       meetingType,
-      location: meetingType === "offline" ? formData.location.trim() : undefined,
+      location:
+        meetingType === "offline" ? formData.location.trim() : undefined,
       meetUrl: activeMeetUrl || undefined,
       date: bookingDetails.date,
       startTime: bookingDetails.startTime,
@@ -100,7 +152,6 @@ export default function BookingModal({
     };
 
     try {
-      // Send to Cloudflare Worker endpoint
       const response = await fetch(
         "https://contact-form-worker.mhps-null.workers.dev/api/calendar/book",
         {
@@ -122,25 +173,19 @@ export default function BookingModal({
       } else {
         const errData = await response.json().catch(() => ({}));
         setServerError(
-          errData.error || "Failed to schedule appointment. Time slot may be occupied or invalid."
+          errData.error ||
+            "Failed to schedule appointment. Time slot may be occupied or invalid."
         );
       }
     } catch {
-      setServerError("Unable to connect to calendar server. Please check your internet connection.");
+      setServerError(
+        "Unable to connect to calendar server. Please check your connection."
+      );
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleCloseAll = () => {
-    setConfirmedBooking(null);
-    setServerError(null);
-    setFormData({ name: "", email: "", location: "", topic: "", notes: "" });
-    setMeetingType("online");
-    onClose();
-  };
-
-  // Generate Google Calendar Add Link with complete synchronized event details
   const getGoogleCalendarLink = () => {
     if (!bookingDetails) return "#";
     const startIso = `${bookingDetails.date.replace(/-/g, "")}T${bookingDetails.startTime.replace(":", "")}00`;
@@ -151,8 +196,8 @@ export default function BookingModal({
 
     const isOnline = meetingType === "online";
     const eventLocation = isOnline
-      ? (activeMeetUrl || "Google Meet")
-      : (formData.location || "In-Person");
+      ? activeMeetUrl || "Google Meet"
+      : formData.location || "In-Person";
 
     const descriptionLines = [
       `Appointment between ${formData.name} and Muhammad Haris Putra S.`,
@@ -182,124 +227,105 @@ export default function BookingModal({
   };
 
   return (
-    <AnimatePresence>
-      {isOpen && bookingDetails && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 select-none overflow-y-auto">
-          {/* Backdrop */}
-          <Motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            onClick={handleCloseAll}
-            className="fixed inset-0 bg-black/75 dark:bg-black/80 backdrop-blur-sm transform-gpu"
-          />
-
-          {/* Modal Container */}
-          <Motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 15 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 15 }}
-            transition={{ duration: 0.22, ease: "easeOut" }}
-            className="relative w-full max-w-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden z-10 max-h-[92vh] flex flex-col my-auto transform-gpu"
-          >
-          {/* Header */}
-          <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 shrink-0">
-            <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
-              {confirmedBooking ? "Booking Confirmed" : "Complete Your Booking"}
-            </h3>
+    <dialog
+      ref={dialogRef}
+      {...{ closedby: "any" }}
+      aria-labelledby="booking-dialog-title"
+      onClose={resetAndNotifyClose}
+      className="m-auto w-[calc(100%-2rem)] max-w-md max-h-[90vh] overflow-hidden rounded-lg border border-rule bg-paper p-0 text-ink dark:border-rule-dark dark:bg-charcoal dark:text-chalk open:flex open:flex-col"
+    >
+      {bookingDetails && (
+        <>
+          <div className="flex items-center justify-between border-b border-rule px-5 py-4 dark:border-rule-dark shrink-0">
+            <h1
+              id="booking-dialog-title"
+              className="text-sm font-medium text-ink dark:text-chalk"
+            >
+              {confirmedBooking ? "Booking confirmed" : "Confirm appointment"}
+            </h1>
             <button
               type="button"
-              onClick={handleCloseAll}
-              className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg transition-colors"
+              onClick={handleCloseClick}
+              aria-label="Close booking dialog"
+              className="inline-flex h-8 w-8 items-center justify-center rounded text-ink-muted hover:bg-paper-subtle hover:text-ink dark:text-chalk-muted dark:hover:bg-charcoal-subtle dark:hover:text-chalk"
             >
-              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              <svg
+                className="h-4 w-4"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                aria-hidden="true"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M6 18L18 6M6 6l12 12"
+                />
               </svg>
             </button>
           </div>
 
-          {/* Body */}
-          <div className="p-4 sm:p-6 overflow-y-auto">
+          <div className="overflow-y-auto p-5">
             {confirmedBooking ? (
-              /* Success Confirmation Screen */
-              <div className="space-y-4 sm:space-y-5 text-center">
-                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
-                  <svg className="w-6 h-6 sm:w-7 sm:h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
-                  </svg>
-                </div>
+              <div className="space-y-5">
+                <p className="text-sm text-ink-muted dark:text-chalk-muted">
+                  Your appointment has been registered with Haris&apos;s
+                  calendar.
+                </p>
 
-                <div>
-                  <h4 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
-                    Appointment Scheduled
-                  </h4>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                    Your appointment has been registered with Haris&apos;s calendar.
-                  </p>
-                </div>
-
-                {/* Details Breakdown */}
-                <div className="p-3.5 sm:p-4 rounded-xl sm:rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 text-left text-xs space-y-2.5">
-                  <div className="flex justify-between items-center">
-                    <span className="text-slate-500 dark:text-slate-400">Date</span>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200">
+                <dl className="divide-y divide-rule border-y border-rule text-xs dark:divide-rule-dark dark:border-rule-dark">
+                  <div className="flex justify-between gap-4 py-2.5">
+                    <dt className="text-ink-muted dark:text-chalk-muted">Date</dt>
+                    <dd className="text-right font-medium">
                       {formatDateLong(bookingDetails.date)}
-                    </span>
+                    </dd>
                   </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-slate-500 dark:text-slate-400">Time</span>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200 font-mono">
-                      {bookingDetails.startTime} – {bookingDetails.endTime} WIB
-                    </span>
+                  <div className="flex justify-between gap-4 py-2.5">
+                    <dt className="text-ink-muted dark:text-chalk-muted">Time</dt>
+                    <dd className="font-mono">
+                      {bookingDetails.startTime}–{bookingDetails.endTime} WIB
+                    </dd>
                   </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-slate-500 dark:text-slate-400">Duration</span>
-                    <span className="font-semibold text-blue-600 dark:text-red-400">
-                      {bookingDetails.duration}
-                    </span>
+                  <div className="flex justify-between gap-4 py-2.5">
+                    <dt className="text-ink-muted dark:text-chalk-muted">
+                      Type
+                    </dt>
+                    <dd>
+                      {meetingType === "online"
+                        ? "Online (Google Meet)"
+                        : `Offline · ${formData.location}`}
+                    </dd>
                   </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-slate-500 dark:text-slate-400">Type</span>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200">
-                      {meetingType === "online" ? "Online" : "Offline"}
-                    </span>
-                  </div>
-                  {meetingType === "offline" && formData.location && (
-                    <div className="flex justify-between items-center">
-                      <span className="text-slate-500 dark:text-slate-400">Location</span>
-                      <span className="font-semibold text-slate-800 dark:text-slate-200">
-                        {formData.location}
-                      </span>
-                    </div>
-                  )}
                   {meetingType === "online" && confirmedBooking.meetUrl && (
-                    <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1 pt-1 border-t border-slate-200/60 dark:border-slate-700/60">
-                      <span className="text-slate-500 dark:text-slate-400">Google Meet</span>
-                      <span className="font-mono text-blue-600 dark:text-red-400 font-semibold select-all break-all text-[11px] sm:text-xs">
-                        {confirmedBooking.meetUrl}
-                      </span>
+                    <div className="flex justify-between gap-4 py-2.5">
+                      <dt className="text-ink-muted dark:text-chalk-muted">
+                        Link
+                      </dt>
+                      <dd className="font-mono break-all text-right">
+                        {OFFICIAL_MEET_DISPLAY}
+                      </dd>
                     </div>
                   )}
-                  <div className="flex justify-between items-center">
-                    <span className="text-slate-500 dark:text-slate-400">Topic</span>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200">
+                  <div className="flex justify-between gap-4 py-2.5">
+                    <dt className="text-ink-muted dark:text-chalk-muted">
+                      Topic
+                    </dt>
+                    <dd className="text-right">
                       {formData.topic || "General Discussion"}
-                    </span>
+                    </dd>
                   </div>
-                </div>
+                </dl>
 
-                {/* Actions */}
-                <div className="flex flex-col gap-2.5 pt-2">
+                <div className="flex flex-col gap-2">
                   {confirmedBooking.meetUrl && (
                     <a
                       href={confirmedBooking.meetUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs flex items-center justify-center gap-2 transition-all shadow-md"
+                      className="inline-flex h-10 w-full items-center justify-center rounded-md bg-ink text-xs font-medium text-paper hover:opacity-85 dark:bg-chalk dark:text-charcoal"
                     >
-                      <GoogleMeetIcon className="w-4 h-4" />
-                      Join Google Meet
+                      Open Google Meet ↗
                     </a>
                   )}
 
@@ -307,253 +333,205 @@ export default function BookingModal({
                     href={getGoogleCalendarLink()}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 dark:bg-red-500 dark:hover:bg-red-600 text-white font-medium text-xs flex items-center justify-center gap-2 transition-all shadow-md hover:glow-indigo dark:hover:glow-red"
+                    className="inline-flex h-10 w-full items-center justify-center rounded-md border border-rule text-xs font-medium text-ink hover:bg-paper-subtle dark:border-rule-dark dark:text-chalk dark:hover:bg-charcoal-subtle"
                   >
-                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                    </svg>
-                    Add to Google Calendar
+                    Add to Google Calendar ↗
                   </a>
 
                   <button
                     type="button"
-                    onClick={handleCloseAll}
-                    className="w-full py-2 text-xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
+                    onClick={handleCloseClick}
+                    className="h-9 w-full text-xs text-ink-muted hover:text-ink dark:text-chalk-muted dark:hover:text-chalk"
                   >
-                    Done
+                    Close
                   </button>
                 </div>
               </div>
             ) : (
-              /* Booking Input Form */
               <form onSubmit={handleSubmit} className="space-y-4">
-                {/* Professional Date & Time Summary Card (No Emojis) */}
-                <div className="rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/40 p-3 sm:p-4 transition-all">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
-                    <div className="space-y-1 min-w-0">
-                      <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-900 dark:text-slate-100">
-                        <svg
-                          className="w-4 h-4 text-blue-600 dark:text-red-400 shrink-0"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                          strokeWidth={2}
-                        >
-                          <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-                          <line x1="16" y1="2" x2="16" y2="6" />
-                          <line x1="8" y1="2" x2="8" y2="6" />
-                          <line x1="3" y1="10" x2="21" y2="10" />
-                        </svg>
-                        <span className="truncate">{formatDateLong(bookingDetails.date)}</span>
-                      </div>
-                      <div className="flex items-center gap-2 text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 font-mono">
-                        <svg
-                          className="w-4 h-4 text-blue-600 dark:text-red-400 shrink-0"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                          strokeWidth={2}
-                        >
-                          <circle cx="12" cy="12" r="10" />
-                          <polyline points="12 6 12 12 16 14" />
-                        </svg>
-                        <span>
-                          {bookingDetails.startTime} – {bookingDetails.endTime} WIB
-                        </span>
-                      </div>
-                    </div>
-                    <div className="shrink-0 self-start sm:self-center">
-                      <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold bg-blue-50 dark:bg-red-950/50 text-blue-600 dark:text-red-400 border border-blue-200/60 dark:border-red-900/60">
-                        {bookingDetails.duration}
-                      </span>
-                    </div>
-                  </div>
+                <div className="flex items-baseline justify-between gap-2 border-b border-rule pb-3 text-xs dark:border-rule-dark">
+                  <span className="font-medium">
+                    {formatDateLong(bookingDetails.date)}
+                  </span>
+                  <span className="font-mono text-ink-muted dark:text-chalk-muted">
+                    {bookingDetails.startTime}–{bookingDetails.endTime} WIB
+                  </span>
                 </div>
 
-                {/* Meeting Type Selector (Online vs Offline) */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Meeting Type *
-                  </label>
-                  <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/60">
+                <fieldset className="space-y-1.5">
+                  <legend className="text-xs text-ink-muted dark:text-chalk-muted">
+                    Meeting type
+                  </legend>
+                  <div className="grid grid-cols-2 gap-1.5">
                     <button
                       type="button"
+                      aria-pressed={meetingType === "online"}
                       onClick={() => setMeetingType("online")}
-                      className={`flex items-center justify-center gap-1.5 sm:gap-2 py-2 px-2 sm:px-3 rounded-lg text-xs font-semibold outline-none focus:outline-none focus-visible:outline-none ring-0 focus:ring-0 border border-transparent transition-colors duration-200 ${
+                      className={`h-9 rounded-md border text-xs font-medium ${
                         meetingType === "online"
-                          ? "bg-blue-600 dark:bg-red-500 text-white shadow-sm shadow-blue-500/20 dark:shadow-red-500/20"
-                          : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                          ? "border-ink bg-ink text-paper dark:border-chalk dark:bg-chalk dark:text-charcoal"
+                          : "border-rule text-ink-muted hover:text-ink dark:border-rule-dark dark:text-chalk-muted dark:hover:text-chalk"
                       }`}
                     >
-                      <svg className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                        <polygon points="23 7 16 12 23 17 23 7" />
-                        <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
-                      </svg>
-                      <span>Online</span>
+                      Online (Meet)
                     </button>
                     <button
                       type="button"
+                      aria-pressed={meetingType === "offline"}
                       onClick={() => setMeetingType("offline")}
-                      className={`flex items-center justify-center gap-1.5 sm:gap-2 py-2 px-2 sm:px-3 rounded-lg text-xs font-semibold outline-none focus:outline-none focus-visible:outline-none ring-0 focus:ring-0 border border-transparent transition-colors duration-200 ${
+                      className={`h-9 rounded-md border text-xs font-medium ${
                         meetingType === "offline"
-                          ? "bg-blue-600 dark:bg-red-500 text-white shadow-sm shadow-blue-500/20 dark:shadow-red-500/20"
-                          : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                          ? "border-ink bg-ink text-paper dark:border-chalk dark:bg-chalk dark:text-charcoal"
+                          : "border-rule text-ink-muted hover:text-ink dark:border-rule-dark dark:text-chalk-muted dark:hover:text-chalk"
                       }`}
                     >
-                      <svg className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                      </svg>
-                      <span>Offline</span>
+                      In-person
                     </button>
                   </div>
-                </div>
+                </fieldset>
 
-                {/* Google Meet Video Conferencing (Always active for Online Meeting) */}
                 {meetingType === "online" && (
-                  <div className="rounded-xl border border-blue-200/80 dark:border-red-900/40 bg-blue-50/50 dark:bg-red-950/15 p-2.5 sm:p-3 transition-all">
-                    <div className="flex items-center justify-between gap-2.5 sm:gap-3">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-8 h-8 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700/80 flex items-center justify-center shrink-0 shadow-xs p-1.5">
-                          <GoogleMeetIcon className="w-full h-full" />
-                        </div>
-                        <div className="min-w-0">
-                          <span className="text-xs font-semibold text-slate-900 dark:text-white block truncate">
-                            Google Meet Video Conferencing
-                          </span>
-                          <span className="text-[11px] font-mono text-blue-600 dark:text-red-400 truncate block">
-                            {OFFICIAL_MEET_DISPLAY}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          type="button"
-                          onClick={handleCopyMeet}
-                          title="Copy Google Meet Link"
-                          className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800 transition-colors text-xs font-medium"
-                        >
-                          {copiedMeet ? (
-                            <span className="text-emerald-600 dark:text-emerald-400 text-[11px] font-semibold">
-                              Copied!
-                            </span>
-                          ) : (
-                            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                              <path strokeLinecap="round" strokeLinejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                            </svg>
-                          )}
-                        </button>
-                      </div>
-                    </div>
+                  <div className="flex items-center justify-between gap-2 text-xs text-ink-muted dark:text-chalk-muted">
+                    <span className="font-mono truncate">
+                      {OFFICIAL_MEET_DISPLAY}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleCopyMeet}
+                      className="editorial-link shrink-0 text-ink dark:text-chalk"
+                    >
+                      {copiedMeet ? "Copied" : "Copy link"}
+                    </button>
                   </div>
                 )}
 
-                {/* Name */}
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Your Name *
+                  <label
+                    htmlFor="booking-name"
+                    className="block text-xs text-ink-muted dark:text-chalk-muted"
+                  >
+                    Name *
                   </label>
                   <input
+                    id="booking-name"
+                    name="name"
                     type="text"
                     required
+                    autoFocus
+                    autoComplete="name"
                     value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    placeholder="e.g. Alex Pratama"
-                    className="w-full px-3.5 py-2 rounded-xl text-sm bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white outline-none focus:border-blue-500 dark:focus:border-red-500 transition-colors"
+                    onChange={(e) =>
+                      setFormData({ ...formData, name: e.target.value })
+                    }
+                    placeholder="Alex Pratama"
+                    className="h-10 w-full rounded-md border border-rule bg-paper px-3 text-base sm:text-sm text-ink placeholder:text-ink-muted/50 dark:border-rule-dark dark:bg-charcoal dark:text-chalk dark:placeholder:text-chalk-muted/45"
                   />
                 </div>
 
-                {/* Email (Optional for both Online and Offline; no "(Optional)" text) */}
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Your Email
+                  <label
+                    htmlFor="booking-email"
+                    className="block text-xs text-ink-muted dark:text-chalk-muted"
+                  >
+                    Email
                   </label>
                   <input
+                    id="booking-email"
+                    name="email"
                     type="email"
+                    autoComplete="email"
+                    autoCapitalize="none"
+                    spellCheck="false"
                     value={formData.email}
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    onChange={(e) =>
+                      setFormData({ ...formData, email: e.target.value })
+                    }
                     placeholder="alex@gmail.com"
-                    className="w-full px-3.5 py-2 rounded-xl text-sm bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white outline-none focus:border-blue-500 dark:focus:border-red-500 transition-colors"
+                    className="h-10 w-full rounded-md border border-rule bg-paper px-3 text-base sm:text-sm text-ink placeholder:text-ink-muted/50 dark:border-rule-dark dark:bg-charcoal dark:text-chalk dark:placeholder:text-chalk-muted/45"
                   />
                 </div>
 
-                {/* Offline Location (Only visible and required when Offline) */}
                 {meetingType === "offline" && (
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    <label
+                      htmlFor="booking-location"
+                      className="block text-xs text-ink-muted dark:text-chalk-muted"
+                    >
                       Location *
                     </label>
                     <input
+                      id="booking-location"
+                      name="location"
                       type="text"
                       required
                       value={formData.location}
-                      onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                      placeholder="e.g. Labtek V ITB / Campus Library / Cafe"
-                      className="w-full px-3.5 py-2 rounded-xl text-sm bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white outline-none focus:border-blue-500 dark:focus:border-red-500 transition-colors"
+                      onChange={(e) =>
+                        setFormData({ ...formData, location: e.target.value })
+                      }
+                      placeholder="Labtek V ITB / Campus Library"
+                      className="h-10 w-full rounded-md border border-rule bg-paper px-3 text-base sm:text-sm text-ink placeholder:text-ink-muted/50 dark:border-rule-dark dark:bg-charcoal dark:text-chalk dark:placeholder:text-chalk-muted/45"
                     />
                   </div>
                 )}
 
-                {/* Topic */}
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  <label
+                    htmlFor="booking-topic"
+                    className="block text-xs text-ink-muted dark:text-chalk-muted"
+                  >
                     Topic
                   </label>
                   <input
+                    id="booking-topic"
+                    name="topic"
                     type="text"
                     value={formData.topic}
-                    onChange={(e) => setFormData({ ...formData, topic: e.target.value })}
-                    placeholder="e.g. Project Consultation / Discussion"
-                    className="w-full px-3.5 py-2 rounded-xl text-sm bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white outline-none focus:border-blue-500 dark:focus:border-red-500 transition-colors"
+                    onChange={(e) =>
+                      setFormData({ ...formData, topic: e.target.value })
+                    }
+                    placeholder="Project discussion"
+                    className="h-10 w-full rounded-md border border-rule bg-paper px-3 text-base sm:text-sm text-ink placeholder:text-ink-muted/50 dark:border-rule-dark dark:bg-charcoal dark:text-chalk dark:placeholder:text-chalk-muted/45"
                   />
                 </div>
 
-                {/* Additional Notes (No "(Optional)" text) */}
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Additional Notes
+                  <label
+                    htmlFor="booking-notes"
+                    className="block text-xs text-ink-muted dark:text-chalk-muted"
+                  >
+                    Notes
                   </label>
                   <textarea
+                    id="booking-notes"
+                    name="notes"
                     rows={2}
                     value={formData.notes}
-                    onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                    placeholder="Share any background details or links..."
-                    className="w-full px-3.5 py-2 rounded-xl text-sm bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white outline-none focus:border-blue-500 dark:focus:border-red-500 transition-colors resize-none"
+                    onChange={(e) =>
+                      setFormData({ ...formData, notes: e.target.value })
+                    }
+                    placeholder="Background details or links..."
+                    className="w-full rounded-md border border-rule bg-paper px-3 py-2 text-base sm:text-sm text-ink placeholder:text-ink-muted/50 resize-y dark:border-rule-dark dark:bg-charcoal dark:text-chalk dark:placeholder:text-chalk-muted/45"
                   />
                 </div>
 
-                {/* Server Error Alert Banner */}
                 {serverError && (
-                  <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-xs flex items-start gap-2.5">
-                    <svg className="w-4 h-4 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                    </svg>
-                    <span className="font-medium leading-relaxed">{serverError}</span>
-                  </div>
+                  <p role="alert" className="text-xs text-red-700 dark:text-red-400">
+                    {serverError}
+                  </p>
                 )}
 
-                {/* Submit Button */}
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full mt-2 py-3 bg-blue-600 hover:bg-blue-700 dark:bg-red-500 dark:hover:bg-red-600 active:scale-[0.99] text-white font-medium rounded-xl text-sm shadow-lg shadow-blue-500/20 dark:shadow-red-500/20 hover:glow-indigo dark:hover:glow-red transition-all flex items-center justify-center gap-2"
+                  className="inline-flex h-10 w-full items-center justify-center rounded-md bg-ink text-xs font-medium text-paper hover:opacity-85 disabled:opacity-50 dark:bg-chalk dark:text-charcoal"
                 >
-                  {isSubmitting ? (
-                    <>
-                      <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                      Scheduling Appointment...
-                    </>
-                  ) : (
-                    "Confirm & Book Appointment"
-                  )}
+                  {isSubmitting ? "Scheduling…" : "Confirm appointment"}
                 </button>
               </form>
             )}
           </div>
-        </Motion.div>
-      </div>
+        </>
       )}
-    </AnimatePresence>
+    </dialog>
   );
 }

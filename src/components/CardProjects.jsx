@@ -1,58 +1,107 @@
-const CardProjects = ({ image, title, description, link, tags = [] }) => {
-    return (
-        <div
-            className="rounded-xl border border-slate-200 dark:border-slate-800
-                transition-colors duration-300
-                 overflow-hidden text-center shadow-lg
-                  hover:-translate-y-1 hover:glow-indigo dark:hover:glow-red
-                 h-full flex flex-col"
+const CardProjects = ({
+  image,
+  title,
+  description,
+  link,
+  tags = [],
+  onNavigate,
+}) => {
+  const isInternal = Boolean(link && link.startsWith("/"));
+  const isExternal = Boolean(link && !isInternal && link !== "#");
+
+  const handleInternalClick = (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+      return;
+    }
+    if (onNavigate) {
+      e.preventDefault();
+      onNavigate(link);
+    }
+  };
+
+  const mediaFrame = (
+    <div className="aspect-[16/10] w-full overflow-hidden rounded-lg border border-rule bg-paper-subtle dark:border-rule-dark dark:bg-charcoal-subtle group-hover:border-ink-muted/50 dark:group-hover:border-chalk-muted/50">
+      {image}
+    </div>
+  );
+
+  return (
+    <article className="group flex flex-col gap-3">
+      {isExternal ? (
+        <a
+          href={link}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`Open ${title} repository`}
+          className="block"
         >
-            <div className="relative aspect-video w-full overflow-hidden shrink-0">
-                {image}
-            </div>
+          {mediaFrame}
+        </a>
+      ) : isInternal ? (
+        <a
+          href={link}
+          onClick={handleInternalClick}
+          aria-label={`View ${title} details`}
+          className="block"
+        >
+          {mediaFrame}
+        </a>
+      ) : (
+        mediaFrame
+      )}
 
-            <div className="px-4 pb-4 flex flex-col flex-1 gap-4">
+      <div className="space-y-1">
+        {isExternal ? (
+          <h3 className="text-[15.5px] font-medium text-ink dark:text-chalk">
+            <a
+              href={link}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="editorial-link inline-flex items-baseline gap-1"
+            >
+              <span>{title}</span>
+              <span
+                className="text-xs text-ink-muted dark:text-chalk-muted"
+                aria-hidden="true"
+              >
+                ↗
+              </span>
+            </a>
+          </h3>
+        ) : isInternal ? (
+          <h3 className="text-[15.5px] font-medium text-ink dark:text-chalk">
+            <a
+              href={link}
+              onClick={handleInternalClick}
+              className="editorial-link inline-flex items-baseline gap-1"
+            >
+              <span>{title}</span>
+              <span
+                className="text-xs text-ink-muted dark:text-chalk-muted"
+                aria-hidden="true"
+              >
+                →
+              </span>
+            </a>
+          </h3>
+        ) : (
+          <h3 className="text-[15.5px] font-medium text-ink dark:text-chalk">
+            {title}
+          </h3>
+        )}
 
-                <h3 className="text-lg font-bold text-slate-900 dark:text-white pt-4 ">
-                    {title}
-                </h3>
+        <p className="text-sm leading-relaxed text-ink-muted dark:text-chalk-muted">
+          {description}
+        </p>
 
-                <p className="text-sm text-slate-600 dark:text-slate-400 ">
-                    {description}
-                </p>
+        {tags.length > 0 && (
+          <p className="pt-0.5 font-mono text-xs text-ink-muted/80 dark:text-chalk-muted/75">
+            {tags.join(" · ")}
+          </p>
+        )}
+      </div>
+    </article>
+  );
+};
 
-                {tags.length > 0 && (
-                    <div className="flex flex-wrap justify-center gap-2">
-                        {tags.map((tag) => (
-                            <span
-                                key={tag}
-                                className="px-3 py-1 text-xs font-medium rounded-full
-                           bg-slate-100 text-slate-700 transition-colors duration-300
-                           dark:bg-slate-800 dark:text-slate-300 "
-                            >
-                                {tag}
-                            </span>
-                        ))}
-                    </div>
-                )}
-
-                <a
-                    href={link}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-auto inline-flex w-full items-center justify-center
-             rounded-lg border border-blue-600
-             px-4 py-2 text-sm font-semibold
-             text-blue-600
-             hover:bg-blue-600 hover:text-white
-             dark:border-red-400 dark:text-red-400
-             dark:hover:bg-red-400 dark:hover:text-black "
-                >
-                    View Project
-                </a>
-            </div>
-        </div>
-    )
-}
-
-export default CardProjects
+export default CardProjects;

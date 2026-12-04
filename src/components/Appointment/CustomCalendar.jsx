@@ -1,17 +1,33 @@
 import { useState } from "react";
 
 const MONTH_NAMES = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December"
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
 ];
 
-const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const DAY_NAMES = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+
+const parseMonthDate = (dateStr) => {
+  if (!dateStr) return new Date();
+  const [y, m] = dateStr.split("-").map(Number);
+  if (!y || !m) return new Date();
+  return new Date(y, m - 1, 1);
+};
 
 export default function CustomCalendar({ selectedDate, onSelectDate }) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
-  // Check if today's operating hours (07:00 - 21:00 WIB) have already ended
   const now = new Date();
   const wibTime = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Asia/Jakarta",
@@ -20,27 +36,17 @@ export default function CustomCalendar({ selectedDate, onSelectDate }) {
     hour12: false,
   }).format(now);
   const [nowH, nowM] = wibTime.split(":").map(Number);
-  const isOperatingEndedToday = nowH * 60 + nowM >= 21 * 60 - 15; // >= 20:45 WIB
+  const isOperatingEndedToday = nowH * 60 + nowM >= 21 * 60 - 15;
 
-  const [currentMonth, setCurrentMonth] = useState(
-    selectedDate ? new Date(selectedDate) : new Date()
+  const [currentMonth, setCurrentMonth] = useState(() =>
+    parseMonthDate(selectedDate)
   );
 
   const year = currentMonth.getFullYear();
   const month = currentMonth.getMonth();
 
-  // First day of current month (0-6)
   const firstDay = new Date(year, month, 1).getDay();
-  // Total days in current month
   const daysInMonth = new Date(year, month + 1, 0).getDate();
-
-  const handlePrevMonth = () => {
-    setCurrentMonth(new Date(year, month - 1, 1));
-  };
-
-  const handleNextMonth = () => {
-    setCurrentMonth(new Date(year, month + 1, 1));
-  };
 
   const formatDateStr = (y, m, d) => {
     const mm = String(m + 1).padStart(2, "0");
@@ -49,12 +55,10 @@ export default function CustomCalendar({ selectedDate, onSelectDate }) {
   };
 
   const daysGrid = [];
-  // Empty slots before first day
   for (let i = 0; i < firstDay; i++) {
     daysGrid.push({ type: "empty", key: `empty-${i}` });
   }
 
-  // Days in month
   for (let day = 1; day <= daysInMonth; day++) {
     const dateObj = new Date(year, month, day);
     dateObj.setHours(0, 0, 0, 0);
@@ -63,11 +67,18 @@ export default function CustomCalendar({ selectedDate, onSelectDate }) {
     const isToday = dateObj.getTime() === today.getTime();
     const isPast = dateObj < today || (isToday && isOperatingEndedToday);
     const isSelected = selectedDate === dateStr;
+    const accessibleLabel = dateObj.toLocaleDateString("en-US", {
+      weekday: "long",
+      month: "long",
+      day: "numeric",
+      year: "numeric",
+    });
 
     daysGrid.push({
       type: "day",
       dayNumber: day,
       dateStr,
+      accessibleLabel,
       isPast,
       isToday,
       isSelected,
@@ -76,44 +87,62 @@ export default function CustomCalendar({ selectedDate, onSelectDate }) {
   }
 
   return (
-    <div className="w-full select-none">
-      {/* Month Navigation */}
-      <div className="flex items-center justify-between mb-3 sm:mb-4 px-1 sm:px-2">
-        <div>
-          <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
-            {MONTH_NAMES[month]} {year}
-          </h3>
-          <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
-            Select a date to view available time slots
-          </p>
-        </div>
+    <div className="w-full">
+      <div className="mb-3 flex items-center justify-between">
+        <h3 className="text-sm font-medium text-ink dark:text-chalk">
+          {MONTH_NAMES[month]} {year}
+        </h3>
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-0.5">
           <button
             type="button"
-            onClick={handlePrevMonth}
-            className="p-1.5 sm:p-2 rounded-lg sm:rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            onClick={() => setCurrentMonth(new Date(year, month - 1, 1))}
+            className="inline-flex h-7 w-7 items-center justify-center rounded text-ink-muted hover:bg-rule/60 hover:text-ink dark:text-chalk-muted dark:hover:bg-rule-dark dark:hover:text-chalk"
             aria-label="Previous month"
           >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+            <svg
+              className="h-3.5 w-3.5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              aria-hidden="true"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M15 19l-7-7 7-7"
+              />
             </svg>
           </button>
           <button
             type="button"
-            onClick={handleNextMonth}
-            className="p-1.5 sm:p-2 rounded-lg sm:rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            onClick={() => setCurrentMonth(new Date(year, month + 1, 1))}
+            className="inline-flex h-7 w-7 items-center justify-center rounded text-ink-muted hover:bg-rule/60 hover:text-ink dark:text-chalk-muted dark:hover:bg-rule-dark dark:hover:text-chalk"
             aria-label="Next month"
           >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+            <svg
+              className="h-3.5 w-3.5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              aria-hidden="true"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M9 5l7 7-7 7"
+              />
             </svg>
           </button>
         </div>
       </div>
 
-      {/* Weekday Labels */}
-      <div className="grid grid-cols-7 gap-1 text-center text-[11px] sm:text-xs font-semibold text-slate-400 dark:text-slate-500 mb-2">
+      <div
+        className="mb-1 grid grid-cols-7 text-center font-mono text-[11px] text-ink-muted/80 dark:text-chalk-muted/70"
+        aria-hidden="true"
+      >
         {DAY_NAMES.map((name) => (
           <div key={name} className="py-1">
             {name}
@@ -121,14 +150,20 @@ export default function CustomCalendar({ selectedDate, onSelectDate }) {
         ))}
       </div>
 
-      {/* Days Grid */}
-      <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
+      <div className="grid grid-cols-7 gap-0.5">
         {daysGrid.map((item) => {
           if (item.type === "empty") {
-            return <div key={item.key} className="h-9 sm:h-10 md:h-11" />;
+            return <div key={item.key} className="h-8" aria-hidden="true" />;
           }
 
-          const { dayNumber, dateStr, isPast, isToday, isSelected } = item;
+          const {
+            dayNumber,
+            dateStr,
+            accessibleLabel,
+            isPast,
+            isToday,
+            isSelected,
+          } = item;
 
           return (
             <button
@@ -136,19 +171,22 @@ export default function CustomCalendar({ selectedDate, onSelectDate }) {
               type="button"
               disabled={isPast}
               onClick={() => onSelectDate(dateStr)}
-              className={`relative h-9 sm:h-10 md:h-11 rounded-lg sm:rounded-xl flex flex-col items-center justify-center font-medium text-xs sm:text-sm transition-all duration-200 ${
+              aria-label={accessibleLabel}
+              aria-pressed={isSelected}
+              className={`relative flex h-8 items-center justify-center rounded-md text-xs ${
                 isSelected
-                  ? "bg-blue-600 dark:bg-red-500 text-white font-bold shadow-lg shadow-blue-500/30 dark:shadow-red-500/40 scale-105 z-10"
+                  ? "bg-ink font-medium text-paper dark:bg-chalk dark:text-charcoal"
                   : isPast
-                  ? "text-slate-300 dark:text-slate-700 cursor-not-allowed opacity-40"
-                  : "text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-700 border border-transparent"
+                  ? "cursor-not-allowed text-ink-muted/30 dark:text-chalk-muted/25"
+                  : "text-ink hover:bg-rule/60 dark:text-chalk dark:hover:bg-rule-dark"
               }`}
             >
               <span>{dayNumber}</span>
-
-              {/* Today dot indicator */}
               {isToday && !isSelected && (
-                <span className="absolute bottom-1 sm:bottom-1.5 w-1 h-1 rounded-full bg-blue-600 dark:bg-red-400" />
+                <span
+                  className="absolute bottom-1 h-1 w-1 rounded-full bg-ink dark:bg-chalk"
+                  aria-hidden="true"
+                />
               )}
             </button>
           );

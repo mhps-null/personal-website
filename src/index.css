@@ -1,78 +1,129 @@
-@import url("https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&display=swap");
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Space Grotesk", system-ui, sans-serif;
-  --font-mono: "Fira Code", monospace;
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-serif: "Newsreader", Georgia, Cambria, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-paper: #faf9f7;
+  --color-paper-subtle: #f3f2ee;
+  --color-ink: #171716;
+  --color-ink-muted: #65645f;
+  --color-rule: #e6e5e0;
+
+  --color-charcoal: #111110;
+  --color-charcoal-subtle: #191917;
+  --color-chalk: #ededeb;
+  --color-chalk-muted: #9a9992;
+  --color-rule-dark: #252522;
 }
 
 @variant dark (&:where(.dark, .dark *));
 
+:root {
+  color-scheme: light dark;
+}
+
+:root.dark {
+  color-scheme: dark;
+}
+
+:root:not(.dark) {
+  color-scheme: light;
+}
+
 @layer base {
-  button,
-  input,
-  textarea {
-    @apply transition-colors duration-300;
-  }
   html {
     font-family: var(--font-sans);
-  }
-  input:-webkit-autofill,
-  textarea:-webkit-autofill,
-  select:-webkit-autofill {
-    -webkit-text-fill-color: theme(colors.slate.100);
-    -webkit-box-shadow: 0 0 0 1000px theme(colors.slate.900) inset;
-    transition: background-color 9999s ease-in-out 0s;
+    font-size: 16px;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
   }
 
-  .dark input:-webkit-autofill,
-  .dark textarea:-webkit-autofill,
-  .dark select:-webkit-autofill {
-    -webkit-text-fill-color: theme(colors.slate.100);
-    -webkit-box-shadow: 0 0 0 1000px theme(colors.slate.900) inset;
+  body {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+  }
+
+  .dark body {
+    background-color: var(--color-charcoal);
+    color: var(--color-chalk);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  :where(a, button, input, textarea, select, [tabindex]):focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+
+  button,
+  a,
+  input,
+  textarea,
+  select {
+    transition: color 120ms ease, background-color 120ms ease, border-color 120ms ease, opacity 120ms ease;
+  }
+
+  dialog:modal {
+    overscroll-behavior: contain;
+  }
+
+  dialog::backdrop {
+    background-color: rgb(17 17 16 / 0.65);
+    overflow: hidden;
+    overscroll-behavior: contain;
   }
 }
 
-@utility text-glow-red {
-  text-shadow:
-    0 0 8px #e53935,
-    0 0 16px #b00020;
+/* Subtle architectural editorial link underline */
+.editorial-link {
+  text-decoration: underline;
+  text-decoration-color: rgb(101 100 95 / 0.35);
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
 }
 
-@utility glow-red {
-  box-shadow:
-    0 0 8px #e53935,
-    0 0 16px #b00020;
+.editorial-link:hover {
+  text-decoration-color: currentColor;
 }
 
-@utility text-glow-indigo {
-  text-shadow:
-    0 0 8px rgb(79 70 229 / 0.8),
-    0 0 16px rgb(79 70 229 / 0.6);
+.dark .editorial-link {
+  text-decoration-color: rgb(154 153 146 / 0.4);
 }
 
-@utility glow-indigo {
-  box-shadow:
-    0 0 8px rgb(79 70 229 / 0.8),
-    0 0 16px rgb(79 70 229 / 0.6);
+.dark .editorial-link:hover {
+  text-decoration-color: currentColor;
 }
 
-@layer utilities {
-  .dark .text-gradient-red {
-    @apply bg-linear-to-r
-     from-red-400
-     via-rose-400
-     to-pink-400
-      bg-clip-text
-      text-transparent;
-  }
+/* Distinct quiet diagonal hatch for busy schedule slots */
+.busy-hatch {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 3px,
+    rgb(101 100 95 / 0.22) 3px,
+    rgb(101 100 95 / 0.22) 6px
+  );
+}
 
-  .text-gradient-blue {
-    @apply bg-linear-to-r
-           from-blue-600
-           via-indigo-500
-           to-purple-600
-           bg-clip-text
-           text-transparent;
-  }
+.dark .busy-hatch {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 3px,
+    rgb(154 153 146 / 0.25) 3px,
+    rgb(154 153 146 / 0.25) 6px
+  );
 }

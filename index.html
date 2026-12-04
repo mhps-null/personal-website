@@ -2,28 +2,46 @@
 <html lang="en" class="scroll-smooth">
   <head>
     <meta charset="UTF-8" />
-    
-    <link rel="icon" type="image/png" href="favicon/favicon-96x96.png" sizes="96x96" />
-    <link rel="icon" type="image/svg+xml" href="favicon/favicon.svg" />
-    <link rel="shortcut icon" href="favicon/favicon.ico" />
-    <link rel="apple-touch-icon" sizes="180x180" href="favicon/apple-touch-icon.png" />
-    <link rel="manifest" href="favicon/site.webmanifest" />
+    <meta name="color-scheme" content="light dark" />
+
+    <link rel="icon" type="image/svg+xml" href="/favicon/favicon.svg" />
+    <link rel="icon" type="image/png" href="/favicon/favicon-96x96.png" sizes="96x96" />
+    <link rel="shortcut icon" href="/favicon/favicon.ico" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/favicon/apple-touch-icon.png" />
+    <link rel="manifest" href="/favicon/site.webmanifest" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&display=swap"
+    />
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Haris | Personal Website</title>
+    <title>mharisputras's website</title>
 
-    <meta property="og:title" content="Haris | Personal Website">
-    <meta property="og:description" content="Showcasing my work, experiments, and creative journey in technology.">
-    <meta property="og:image" content="https://mhps-null.vercel.app/preview.png">
+    <meta property="og:title" content="mharisputras's website" />
+    <meta
+      property="og:description"
+      content="Computer Science student at ITB. Web development, game systems, and computer architecture."
+    />
+    <meta property="og:image" content="https://mhps-null.vercel.app/preview.png" />
 
     <script>
-    if (localStorage.getItem('theme') === 'light') {
-      document.documentElement.classList.remove('dark');
-    } else {
-      document.documentElement.classList.add('dark');
-    }
+      (function () {
+        try {
+          var stored = localStorage.getItem("theme");
+          var isLight = stored === "light";
+          document.documentElement.classList.toggle("dark", !isLight);
+          var meta = document.querySelector('meta[name="color-scheme"]');
+          if (meta) {
+            meta.content = isLight ? "light" : "dark";
+          }
+        } catch (e) {
+          document.documentElement.classList.add("dark");
+        }
+      })();
     </script>
-    
   </head>
   <body>
     <div id="root"></div>
