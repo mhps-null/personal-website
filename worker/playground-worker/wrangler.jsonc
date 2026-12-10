@@ -17,14 +17,23 @@
     }
   },
   "vars": {
-    "GITHUB_USERNAME": "mhps-null"
+    "GITHUB_USERNAME": "mhps-null",
+    "TURNSTILE_HOSTNAMES": "mhps-null.vercel.app,mhps.my.id,www.mhps.my.id"
   },
   "kv_namespaces": [
     {
       "binding": "PLAYGROUND_KV",
       "id": "f8ce8d9aac034f89a6fa079e245bf9d4"
     }
+  ],
+  "d1_databases": [
+    {
+      "binding": "PLAYGROUND_DB",
+      "database_name": "playground-db",
+      "database_id": "f8c7f7fc-8a55-4254-a88a-d6c8eb655221"
+    }
   ]
   // Secrets (never commit):
   // npx wrangler secret put GITHUB_TOKEN
+  // npx wrangler secret put TURNSTILE_SECRET
 }
