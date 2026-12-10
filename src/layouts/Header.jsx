@@ -2,6 +2,7 @@ import ThemeToggle from "../components/ThemeToggle";
 
 const NAV_LINKS = [
   { name: "Projects", href: "/#projects" },
+  { name: "Playground", href: "/playground" },
   { name: "Skills", href: "/#skills" },
   { name: "Schedule", href: "/#schedule" },
   { name: "Contact", href: "/#contact" },
@@ -49,21 +50,32 @@ const Header = ({ onNavigate, currentPath = "/" }) => {
         <span>mharisputras</span>
       </a>
 
-      <div className="flex items-center gap-4 sm:gap-5">
+      <div className="flex items-center gap-3 sm:gap-5">
         <nav
           aria-label="Primary navigation"
-          className="flex items-center gap-4 sm:gap-5"
+          className="flex flex-wrap items-center gap-x-3.5 gap-y-1 sm:gap-5"
         >
-          {NAV_LINKS.map((link) => (
-            <a
-              key={link.name}
-              href={link.href}
-              onClick={(e) => handleLinkClick(e, link.href)}
-              className="text-sm text-ink-muted hover:text-ink dark:text-chalk-muted dark:hover:text-chalk"
-            >
-              {link.name}
-            </a>
-          ))}
+          {NAV_LINKS.map((link) => {
+            const isActive =
+              link.href.startsWith("/") &&
+              !link.href.includes("#") &&
+              currentPath === link.href;
+            return (
+              <a
+                key={link.name}
+                href={link.href}
+                onClick={(e) => handleLinkClick(e, link.href)}
+                aria-current={isActive ? "page" : undefined}
+                className={`text-sm ${
+                  isActive
+                    ? "font-medium text-ink dark:text-chalk"
+                    : "text-ink-muted hover:text-ink dark:text-chalk-muted dark:hover:text-chalk"
+                }`}
+              >
+                {link.name}
+              </a>
+            );
+          })}
         </nav>
 
         <ThemeToggle />

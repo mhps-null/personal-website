@@ -7,6 +7,7 @@ import SkillsSection from "./pages/SkillsSection";
 import ScheduleSection from "./pages/ScheduleSection";
 import ContactSection from "./pages/ContactSection";
 import CustomPcPage from "./pages/CustomPcPage";
+import PlaygroundPage from "./pages/PlaygroundPage";
 import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/react";
 
@@ -70,12 +71,17 @@ function App() {
   }, []);
 
   const isCustomPcPage = pathname === "/custom-pc";
+  const isPlaygroundPage = pathname === "/playground";
 
   useEffect(() => {
-    document.title = isCustomPcPage
-      ? "Custom PC — mharisputras"
-      : "mharisputras";
-  }, [isCustomPcPage]);
+    if (isCustomPcPage) {
+      document.title = "Custom PC — mharisputras";
+    } else if (isPlaygroundPage) {
+      document.title = "Playground — mharisputras";
+    } else {
+      document.title = "mharisputras";
+    }
+  }, [isCustomPcPage, isPlaygroundPage]);
 
   return (
     <div className="min-h-screen bg-paper text-ink dark:bg-charcoal dark:text-chalk">
@@ -95,9 +101,11 @@ function App() {
         >
           {isCustomPcPage ? (
             <CustomPcPage onNavigate={navigate} />
+          ) : isPlaygroundPage ? (
+            <PlaygroundPage onNavigate={navigate} />
           ) : (
             <>
-              <HeroSection />
+              <HeroSection onNavigate={navigate} />
               <ProjectsSection onNavigate={navigate} />
               <SkillsSection />
               <ScheduleSection />

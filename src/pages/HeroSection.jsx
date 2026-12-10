@@ -1,4 +1,8 @@
 import profileImg from "../assets/Haris.png";
+import {
+  formatRelativeTime,
+  useGithubTelemetry,
+} from "../services/githubTelemetry";
 
 const SOCIALS = [
   { name: "GitHub", href: "https://github.com/mhps-null" },
@@ -9,7 +13,39 @@ const SOCIALS = [
   },
 ];
 
-const HeroSection = () => {
+const HeroSection = ({ onNavigate }) => {
+  const { data, status } = useGithubTelemetry();
+  const latestItem = data?.pulse?.[0];
+
+  const handlePlaygroundClick = (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+      return;
+    }
+    if (onNavigate) {
+      e.preventDefault();
+      onNavigate("/playground");
+    }
+  };
+
+  const renderTelemetrySummary = () => {
+    if (data && latestItem) {
+      const timeAgo = formatRelativeTime(latestItem.date);
+      const total = data.summary?.totalContributions;
+      return (
+        <>
+          <span className="text-ink dark:text-chalk">live</span>
+          {" · "}
+          <span>{latestItem.repoShort}</span>
+          {timeAgo ? ` · ${timeAgo}` : ""}
+          {typeof total === "number" ? ` · ${total} contributions/yr` : ""}
+        </>
+      );
+    }
+    if (status === "loading") {
+      return <span>syncing github telemetry…</span>;
+    }
+    return <span>github telemetry · preview &amp; setup</span>;
+  };
   return (
     <section
       id="about"
@@ -86,6 +122,32 @@ const HeroSection = () => {
               </span>
             ))}
           </p>
+
+          <div className="pt-1">
+            <a
+              href="/playground"
+              onClick={handlePlaygroundClick}
+              className="group inline-flex max-w-full items-center gap-2 rounded-md border border-rule bg-paper-subtle/50 px-2.5 py-1.5 font-mono text-[11.5px] text-ink-muted hover:border-ink-muted/60 hover:text-ink dark:border-rule-dark dark:bg-charcoal-subtle/50 dark:text-chalk-muted dark:hover:border-chalk-muted/60 dark:hover:text-chalk"
+            >
+              <span
+                className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                  data
+                    ? "bg-emerald-500"
+                    : status === "loading"
+                      ? "bg-ink-muted animate-pulse dark:bg-chalk-muted"
+                      : "bg-amber-500"
+                }`}
+                aria-hidden="true"
+              />
+              <span className="truncate">{renderTelemetrySummary()}</span>
+              <span
+                className="shrink-0 text-ink dark:text-chalk"
+                aria-hidden="true"
+              >
+                →
+              </span>
+            </a>
+          </div>
         </div>
       </div>
     </section>
