@@ -2,6 +2,8 @@ import { useState } from "react";
 import ContributionHeatmap from "../components/Playground/ContributionHeatmap";
 import ActivityPulse from "../components/Playground/ActivityPulse";
 import GuestbookSection from "../components/Playground/GuestbookSection";
+import NowFeedSection from "../components/Playground/NowFeedSection";
+import AskHarisSection from "../components/Playground/AskHarisSection";
 import {
   createSampleTelemetry,
   formatRelativeTime,
@@ -21,6 +23,9 @@ export default function PlaygroundPage({
   const [previewSampleMatrix, setPreviewSampleMatrix] = useState(false);
 
   const isGuestbook = activeExperiment === "guestbook";
+  const isNow = activeExperiment === "now";
+  const isAi = activeExperiment === "ai";
+  const isTelemetry = !isGuestbook && !isNow && !isAi;
 
   const handleLinkNav = (e, target) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
@@ -87,7 +92,7 @@ export default function PlaygroundPage({
               Playground
             </h1>
             <p className="font-mono text-xs text-ink-muted dark:text-chalk-muted">
-              Cloudflare Workers · KV Cache · D1 SQLite · Turnstile
+              Cloudflare Workers · KV Cache · D1 SQLite · Workers AI · Turnstile
             </p>
           </div>
 
@@ -108,9 +113,9 @@ export default function PlaygroundPage({
             <a
               href="/playground"
               onClick={(e) => handleLinkNav(e, "/playground")}
-              aria-current={!isGuestbook ? "page" : undefined}
+              aria-current={isTelemetry ? "page" : undefined}
               className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1.5 ${
-                !isGuestbook
+                isTelemetry
                   ? "border-ink bg-ink text-paper dark:border-chalk dark:bg-chalk dark:text-charcoal"
                   : "border-rule bg-paper-subtle text-ink-muted hover:border-ink-muted hover:text-ink dark:border-rule-dark dark:bg-charcoal-subtle dark:text-chalk-muted dark:hover:border-chalk-muted dark:hover:text-chalk"
               }`}
@@ -140,9 +145,37 @@ export default function PlaygroundPage({
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
               #02 d1-guestbook
             </a>
+
+            <a
+              href="/playground/now"
+              onClick={(e) => handleLinkNav(e, "/playground/now")}
+              aria-current={isNow ? "page" : undefined}
+              className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1.5 ${
+                isNow
+                  ? "border-ink bg-ink text-paper dark:border-chalk dark:bg-chalk dark:text-charcoal"
+                  : "border-rule bg-paper-subtle text-ink-muted hover:border-ink-muted hover:text-ink dark:border-rule-dark dark:bg-charcoal-subtle dark:text-chalk-muted dark:hover:border-chalk-muted dark:hover:text-chalk"
+              }`}
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              #03 now-feed
+            </a>
+
+            <a
+              href="/playground/ai"
+              onClick={(e) => handleLinkNav(e, "/playground/ai")}
+              aria-current={isAi ? "page" : undefined}
+              className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1.5 ${
+                isAi
+                  ? "border-ink bg-ink text-paper dark:border-chalk dark:bg-chalk dark:text-charcoal"
+                  : "border-rule bg-paper-subtle text-ink-muted hover:border-ink-muted hover:text-ink dark:border-rule-dark dark:bg-charcoal-subtle dark:text-chalk-muted dark:hover:border-chalk-muted dark:hover:text-chalk"
+              }`}
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              #04 ask-haris
+            </a>
           </div>
 
-          {!isGuestbook && (
+          {isTelemetry && (
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-rule pt-3 dark:border-rule-dark">
               <p
                 aria-live="polite"
@@ -177,6 +210,10 @@ export default function PlaygroundPage({
 
       {isGuestbook ? (
         <GuestbookSection />
+      ) : isNow ? (
+        <NowFeedSection />
+      ) : isAi ? (
+        <AskHarisSection />
       ) : (
         <>
           {/* Setup notice when GITHUB_TOKEN isn't bound yet */}

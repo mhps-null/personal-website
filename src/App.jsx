@@ -72,19 +72,35 @@ function App() {
 
   const isCustomPcPage = pathname === "/custom-pc";
   const isPlaygroundGuestbook = pathname === "/playground/guestbook";
-  const isPlaygroundPage = pathname === "/playground" || isPlaygroundGuestbook;
+  const isPlaygroundNow = pathname === "/playground/now";
+  const isPlaygroundAi = pathname === "/playground/ai";
+  const isPlaygroundPage =
+    pathname === "/playground" ||
+    isPlaygroundGuestbook ||
+    isPlaygroundNow ||
+    isPlaygroundAi;
 
   useEffect(() => {
     if (isCustomPcPage) {
       document.title = "Custom PC — mharisputras";
     } else if (isPlaygroundGuestbook) {
       document.title = "D1 Guestbook — mharisputras";
+    } else if (isPlaygroundNow) {
+      document.title = "Now Feed — mharisputras";
+    } else if (isPlaygroundAi) {
+      document.title = "Ask Haris AI — mharisputras";
     } else if (isPlaygroundPage) {
       document.title = "Playground — mharisputras";
     } else {
       document.title = "mharisputras";
     }
-  }, [isCustomPcPage, isPlaygroundGuestbook, isPlaygroundPage]);
+  }, [
+    isCustomPcPage,
+    isPlaygroundGuestbook,
+    isPlaygroundNow,
+    isPlaygroundAi,
+    isPlaygroundPage,
+  ]);
 
   return (
     <div className="min-h-screen bg-paper text-ink dark:bg-charcoal dark:text-chalk">
@@ -108,7 +124,13 @@ function App() {
             <PlaygroundPage
               onNavigate={navigate}
               activeExperiment={
-                isPlaygroundGuestbook ? "guestbook" : "telemetry"
+                isPlaygroundGuestbook
+                  ? "guestbook"
+                  : isPlaygroundNow
+                    ? "now"
+                    : isPlaygroundAi
+                      ? "ai"
+                      : "telemetry"
               }
             />
           ) : (
