@@ -1,16 +1,45 @@
 const CACHE_KEY = "github:telemetry:v2";
 const REFRESH_LOCK_KEY = "github:refresh_lock";
+const NOW_CACHE_KEY = "now:feed:v3";
+const NOW_REFRESH_LOCK_KEY = "now:refresh_lock";
 const FRESH_TTL_MS = 5 * 60 * 1000;
+const NOW_FRESH_TTL_MS = 60 * 1000;
 const KV_TTL_SECONDS = 24 * 60 * 60;
 const REFRESH_COOLDOWN_SECONDS = 60;
+const NOW_REFRESH_COOLDOWN_MS = 15 * 1000;
 const UPSTREAM_TIMEOUT_MS = 8500;
+const NOW_UPSTREAM_TIMEOUT_MS = 5500;
 const D1_TIMEOUT_MS = 5000;
 const TURNSTILE_TIMEOUT_MS = 10000;
 const GUESTBOOK_RATE_WINDOW_SEC = 600;
 const GUESTBOOK_RATE_MAX = 5;
 const UPVOTE_RATE_WINDOW_SEC = 300;
 const UPVOTE_RATE_MAX = 30;
+const AI_RATE_WINDOW_SEC = 600;
+const AI_RATE_MAX = 12;
+const AI_DAILY_LIMIT = 180;
+const AI_TIMEOUT_MS = 22000;
+const AI_MODEL = "@cf/aisingapore/gemma-sea-lion-v4-27b-it";
+const CALENDAR_AVAILABILITY_URL =
+  "https://contact-form-worker.mhps-null.workers.dev/api/calendar/availability";
 const USER_AGENT = "mhps-playground-worker/1.0";
+
+const HARIS_PORTFOLIO_CONTEXT = [
+  "Identity: Muhammad Haris Putra Sulastianto (handle: mhps-null / mharisputras), Computer Science undergraduate student at Institut Teknologi Bandung (ITB), Indonesia.",
+  "Tagline: Building software, games, and computer systems — from low-level x86 kernels and desktop solvers to full-stack web tools and custom PC hardware.",
+  "Selected Projects:",
+  "1) Minimal x86 OS (C, x86, OSDev, QEMU): Basic operating system written in C with a custom kernel and low-level system handling. Repo: https://github.com/mhps-null/Operating-System",
+  "2) Digital Library System (Next.js, FastAPI, Docker, Python): Semantic book retrieval system using Latent Semantic Analysis (LSA) and PCA for search and recommendation. Repo: https://github.com/mhps-null/Semantic-Digital-Library",
+  "3) Queens LinkedIn Solver (C++, Qt, CMake, Ninja): Desktop game solver implementing a brute-force search algorithm. Repo: https://github.com/mhps-null/Tucil1_13524053",
+  "4) Marketplace & Donation App (Flet, PostgreSQL, MVC): Platform built with MVC architecture and relational data modeling. Repo: https://github.com/mhps-null/Software-Engineering-ITB",
+  "5) Matrix Computation System (Java, JavaFX, Maven, Scene Builder): Linear algebra tool implementing numerical methods. Repo: https://github.com/mhps-null/Matrix-Computation-System",
+  "6) Built & Configured Custom PC (/custom-pc, July 12, 2025): AM5 workstation built for sustained compilation, systems work, video editing, and gaming.",
+  "   - Specs: AMD Ryzen 7 9700X, Palit GeForce RTX 5070 GamingPro, ASUS TUF Gaming B650M-E WiFi (mATX), Team T-Force Delta RGB DDR5 32 GB (2x16 GB) 6000 MHz, MSI SPATIUM M480 PRO 2 TB PCIe 4.0 NVMe, DeepCool AG400 PLUS dual-fan air cooler, ADATA XPG Core Reactor II 750W 80+ Gold Modular, Ocypus Gamma C70 White case.",
+  "   - Peripherals: Skyworth H24G30Q monitor, VortexSeries Mono 100 White keyboard, VortexSeries Oni R1 mouse, Oxihom FM7217 mesh chair.",
+  "Skills: Software Engineering (Python, C, C++, C#, JavaScript, Java, React, Tailwind CSS), PC Builder & Systems (PC assembly, hardware setup, troubleshooting, BIOS configuration, OS installation), Game Development (Godot Engine, GDScript, game logic, scene management, state machine), Image & Video Editing (DaVinci Resolve, Capcut, Kdenlive, GIMP, Krita, PicsArt).",
+  "Playground Experiments: #01 github-telemetry (/playground), #02 d1-guestbook (/playground/guestbook), #03 now-feed (/playground/now), #04 ask-haris (/playground/ai).",
+  "Schedule & Contact: Meeting hours 07:00-21:00 WIB (GMT+7 / Asia/Jakarta) via interactive calendar on the home page (#schedule), Email: mharisputras.work@gmail.com, GitHub: https://github.com/mhps-null, LinkedIn: https://linkedin.com/in/mharisputras, Instagram: https://instagram.com/mharisputras, Discord: user ID 486492676619894784.",
+].join("\n");
 
 const ALLOWED_EXACT_ORIGINS = new Set([
   "https://mhps.my.id",
@@ -1370,6 +1399,986 @@ async function handleUpvoteGuestbook(request, env, ctx, corsHeaders) {
   }
 }
 
+async function fetchDiscordPresence(discordUserId) {
+  if (!discordUserId) {
+    return {
+      status: "setup_required",
+      configured: false,
+      userId: null,
+      discordStatus: "offline",
+      activities: [],
+      customStatus: null,
+    };
+  }
+
+  try {
+    const res = await fetch(
+      "https://api.lanyard.rest/v1/users/" + encodeURIComponent(discordUserId),
+      {
+        headers: { "User-Agent": USER_AGENT },
+        signal: AbortSignal.timeout(NOW_UPSTREAM_TIMEOUT_MS),
+      }
+    );
+    const json = await res.json().catch(() => null);
+
+    if (res.status === 404 && json?.error?.code === "user_not_monitored") {
+      return {
+        status: "setup_required",
+        configured: false,
+        userId: discordUserId,
+        discordStatus: "offline",
+        activities: [],
+        customStatus: null,
+        note: "Join the Lanyard Discord server so presence can be indexed.",
+      };
+    }
+
+    if (!res.ok || !json?.success || !json?.data) {
+      throw new Error("Lanyard HTTP " + res.status);
+    }
+
+    const d = json.data;
+    const rawActivities = Array.isArray(d.activities) ? d.activities : [];
+    const customAct = rawActivities.find((a) => a.type === 4);
+    const activities = rawActivities
+      .filter((a) => a.type !== 4)
+      .map((a) => ({
+        id: a.id || a.name,
+        name: a.name || "Activity",
+        type: a.type ?? 0,
+        details: a.details || null,
+        state: a.state || null,
+        startedAt: a.timestamps?.start || null,
+      }));
+
+    return {
+      status: "live",
+      configured: true,
+      userId: discordUserId,
+      username: d.discord_user?.global_name || d.discord_user?.username || null,
+      discordStatus: d.discord_status || "offline",
+      activePlatforms: {
+        desktop: Boolean(d.active_on_discord_desktop),
+        mobile: Boolean(d.active_on_discord_mobile),
+        web: Boolean(d.active_on_discord_web),
+      },
+      customStatus: customAct?.state || null,
+      activities,
+      spotify:
+        d.listening_to_spotify && d.spotify
+          ? {
+              song: d.spotify.song,
+              artist: d.spotify.artist,
+              album: d.spotify.album,
+              albumArtUrl: d.spotify.album_art_url || null,
+            }
+          : null,
+    };
+  } catch (err) {
+    return {
+      status: "error",
+      configured: true,
+      userId: discordUserId,
+      discordStatus: "offline",
+      activities: [],
+      customStatus: null,
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+}
+
+function extractYouTubePlaylistId(rawInput) {
+  const value = (rawInput || "").trim();
+  if (!value) return "";
+  if (value.startsWith("http://") || value.startsWith("https://")) {
+    try {
+      const parsed = new URL(value);
+      const listId = parsed.searchParams.get("list");
+      return listId ? listId.trim() : "";
+    } catch {
+      return "";
+    }
+  }
+  return value;
+}
+
+async function fetchYouTubePlaylist(rawPlaylistInput, apiKey) {
+  const playlistId = extractYouTubePlaylistId(rawPlaylistInput);
+
+  if (!playlistId || !apiKey) {
+    return {
+      status: "setup_required",
+      configured: false,
+      source: "youtube_playlist",
+      playlist: null,
+      tracks: [],
+    };
+  }
+
+  const base = "https://www.googleapis.com/youtube/v3";
+
+  try {
+    const playlistPromise = fetch(
+      base +
+        "/playlists?part=snippet,contentDetails&id=" +
+        encodeURIComponent(playlistId) +
+        "&key=" +
+        encodeURIComponent(apiKey),
+      {
+        headers: { "User-Agent": USER_AGENT },
+        signal: AbortSignal.timeout(NOW_UPSTREAM_TIMEOUT_MS),
+      }
+    );
+
+    const rawItems = [];
+    let nextPageToken = "";
+    let pageCount = 0;
+    let firstPageMetaTotal = null;
+
+    while (pageCount < 6) {
+      const pageUrl =
+        base +
+        "/playlistItems?part=snippet,contentDetails&maxResults=50&playlistId=" +
+        encodeURIComponent(playlistId) +
+        "&key=" +
+        encodeURIComponent(apiKey) +
+        (nextPageToken ? "&pageToken=" + encodeURIComponent(nextPageToken) : "");
+
+      const itemsRes = await fetch(pageUrl, {
+        headers: { "User-Agent": USER_AGENT },
+        signal: AbortSignal.timeout(NOW_UPSTREAM_TIMEOUT_MS),
+      });
+      const itemsJson = await itemsRes.json().catch(() => null);
+
+      if (!itemsRes.ok || itemsJson?.error) {
+        if (pageCount === 0) {
+          throw new Error(
+            itemsJson?.error?.message || "YouTube API HTTP " + itemsRes.status
+          );
+        }
+        break;
+      }
+
+      if (firstPageMetaTotal == null && itemsJson?.pageInfo?.totalResults != null) {
+        firstPageMetaTotal = itemsJson.pageInfo.totalResults;
+      }
+
+      if (Array.isArray(itemsJson?.items)) {
+        rawItems.push(...itemsJson.items);
+      }
+
+      nextPageToken = itemsJson?.nextPageToken || "";
+      pageCount += 1;
+      if (!nextPageToken) break;
+    }
+
+    const playlistRes = await playlistPromise;
+    const playlistJson = await playlistRes.json().catch(() => null);
+    const playlistMeta = playlistJson?.items?.[0] || null;
+
+    const tracks = rawItems
+      .map((item) => {
+        const snippet = item?.snippet || {};
+        const title = snippet.title || "";
+        const videoId =
+          snippet.resourceId?.videoId || item?.contentDetails?.videoId || null;
+        if (
+          !videoId ||
+          title === "Deleted video" ||
+          title === "Private video"
+        ) {
+          return null;
+        }
+
+        const thumbs = snippet.thumbnails || {};
+        const thumbnailUrl =
+          thumbs.high?.url ||
+          thumbs.medium?.url ||
+          thumbs.standard?.url ||
+          thumbs.default?.url ||
+          "https://i.ytimg.com/vi/" + encodeURIComponent(videoId) + "/hqdefault.jpg";
+
+        const rawArtist =
+          snippet.videoOwnerChannelTitle || snippet.channelTitle || "";
+        const artist =
+          rawArtist.replace(/\s*-\s*Topic$/i, "").trim() || "Unknown Artist";
+
+        return {
+          videoId,
+          title,
+          artist,
+          thumbnailUrl,
+          addedAt: snippet.publishedAt || null,
+          position: snippet.position ?? 0,
+          url:
+            "https://music.youtube.com/watch?v=" +
+            encodeURIComponent(videoId) +
+            "&list=" +
+            encodeURIComponent(playlistId),
+        };
+      })
+      .filter(Boolean)
+      .sort((a, b) => {
+        const tA = a.addedAt ? Date.parse(a.addedAt) : 0;
+        const tB = b.addedAt ? Date.parse(b.addedAt) : 0;
+        if (tB !== tA) return tB - tA;
+        return b.position - a.position;
+      })
+      .slice(0, 12);
+
+    return {
+      status: "live",
+      configured: true,
+      source: "youtube_playlist",
+      playlist: {
+        id: playlistId,
+        title: playlistMeta?.snippet?.title || "YouTube Music Rotation",
+        owner: playlistMeta?.snippet?.channelTitle || null,
+        itemCount:
+          playlistMeta?.contentDetails?.itemCount ??
+          firstPageMetaTotal ??
+          tracks.length,
+        url:
+          "https://music.youtube.com/playlist?list=" +
+          encodeURIComponent(playlistId),
+      },
+      tracks,
+    };
+  } catch (err) {
+    return {
+      status: "error",
+      configured: true,
+      source: "youtube_playlist",
+      playlist: null,
+      tracks: [],
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+}
+
+async function fetchSteamGaming(steamId, apiKey) {
+  if (!steamId || !apiKey) {
+    return {
+      status: "setup_required",
+      configured: false,
+      steamId: steamId || null,
+      profile: null,
+      currentGame: null,
+      recentGames: [],
+    };
+  }
+
+  try {
+    const [summaryRes, recentRes] = await Promise.allSettled([
+      fetchJson(
+        "https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v2/?key=" +
+          encodeURIComponent(apiKey) +
+          "&steamids=" +
+          encodeURIComponent(steamId),
+        { headers: { "User-Agent": USER_AGENT } }
+      ),
+      fetchJson(
+        "https://api.steampowered.com/IPlayerService/GetRecentlyPlayedGames/v1/?key=" +
+          encodeURIComponent(apiKey) +
+          "&steamid=" +
+          encodeURIComponent(steamId) +
+          "&count=6",
+        { headers: { "User-Agent": USER_AGENT } }
+      ),
+    ]);
+
+    const player =
+      summaryRes.status === "fulfilled"
+        ? summaryRes.value?.response?.players?.[0] || null
+        : null;
+
+    let rawGames =
+      recentRes.status === "fulfilled"
+        ? recentRes.value?.response?.games || []
+        : [];
+    let isTopOwnedFallback = false;
+
+    if (rawGames.length === 0) {
+      const ownedJson = await fetchJson(
+        "https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?key=" +
+          encodeURIComponent(apiKey) +
+          "&steamid=" +
+          encodeURIComponent(steamId) +
+          "&include_appinfo=1&include_played_free_games=1",
+        { headers: { "User-Agent": USER_AGENT } }
+      ).catch(() => null);
+
+      const ownedGames = ownedJson?.response?.games || [];
+      if (ownedGames.length > 0) {
+        rawGames = ownedGames
+          .filter((g) => (g.playtime_forever || 0) > 0)
+          .sort((a, b) => (b.playtime_forever || 0) - (a.playtime_forever || 0))
+          .slice(0, 6);
+        isTopOwnedFallback = true;
+      }
+    }
+
+    const recentGames = rawGames.slice(0, 6).map((g) => ({
+      appid: g.appid,
+      name: g.name,
+      playtime2WeeksHours: Number(((g.playtime_2weeks || 0) / 60).toFixed(1)),
+      playtimeTotalHours: Number(((g.playtime_forever || 0) / 60).toFixed(1)),
+      headerUrl:
+        "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/" +
+        g.appid +
+        "/header.jpg",
+      storeUrl: "https://store.steampowered.com/app/" + g.appid,
+    }));
+
+    const currentGame = player?.gameextrainfo
+      ? {
+          appid: player.gameid || null,
+          name: player.gameextrainfo,
+          headerUrl: player.gameid
+            ? "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/" +
+              player.gameid +
+              "/header.jpg"
+            : null,
+          storeUrl: player.gameid
+            ? "https://store.steampowered.com/app/" + player.gameid
+            : null,
+        }
+      : null;
+
+    const privacyRestricted =
+      Boolean(player) &&
+      player.communityvisibilitystate !== 3 &&
+      recentGames.length === 0;
+
+    return {
+      status: "live",
+      configured: true,
+      steamId,
+      privacyRestricted,
+      isTopOwnedFallback,
+      profile: player
+        ? {
+            personaName: player.personaname,
+            avatarUrl: player.avatarmedium || player.avatar,
+            profileUrl: player.profileurl,
+            personaState: player.personastate ?? 0,
+          }
+        : null,
+      currentGame,
+      recentGames,
+    };
+  } catch (err) {
+    return {
+      status: "error",
+      configured: true,
+      steamId,
+      profile: null,
+      currentGame: null,
+      recentGames: [],
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+}
+
+async function handleNowFeed(request, env, ctx, corsHeaders) {
+  const url = new URL(request.url);
+  const wantsRefresh = url.searchParams.get("refresh") === "1";
+
+  const discordUserId = (env.DISCORD_USER_ID || "486492676619894784").trim();
+  const steamId = (env.STEAM_ID || "").trim();
+  const steamKey = (env.STEAM_API_KEY || "").trim();
+  const youtubePlaylistId = (env.YOUTUBE_PLAYLIST_ID || "").trim();
+  const youtubeApiKey = (env.YOUTUBE_API_KEY || "").trim();
+
+  const configSig = [
+    discordUserId,
+    steamId,
+    Boolean(steamKey),
+    youtubePlaylistId,
+    Boolean(youtubeApiKey),
+  ].join("|");
+
+  const cached = env.PLAYGROUND_KV
+    ? await env.PLAYGROUND_KV.get(NOW_CACHE_KEY, "json")
+    : null;
+
+  const now = Date.now();
+  const cacheAgeMs = cached?.cachedAt ? now - cached.cachedAt : Infinity;
+  const cacheMatchesConfig = cached ? cached.configSig === configSig : false;
+
+  if (wantsRefresh && env.PLAYGROUND_KV) {
+    const lock = await env.PLAYGROUND_KV.get(NOW_REFRESH_LOCK_KEY, "json");
+    if (lock?.until && lock.until > now && cached?.payload && cacheMatchesConfig) {
+      const cooldownSeconds = Math.max(
+        1,
+        Math.ceil((lock.until - now) / 1000)
+      );
+      return jsonResponse(
+        {
+          ...cached.payload,
+          meta: {
+            ...cached.payload.meta,
+            cache: "cooldown",
+            ageSeconds: Math.floor(cacheAgeMs / 1000),
+            refreshBlocked: true,
+            cooldownSeconds,
+          },
+        },
+        200,
+        {
+          ...corsHeaders,
+          "Cache-Control": "no-store",
+        }
+      );
+    }
+
+    ctx.waitUntil(
+      env.PLAYGROUND_KV.put(
+        NOW_REFRESH_LOCK_KEY,
+        JSON.stringify({ until: now + NOW_REFRESH_COOLDOWN_MS }),
+        { expirationTtl: 60 }
+      )
+    );
+  } else if (cached?.payload && cacheMatchesConfig && cacheAgeMs < NOW_FRESH_TTL_MS) {
+    return jsonResponse(
+      {
+        ...cached.payload,
+        meta: {
+          ...cached.payload.meta,
+          cache: "hit",
+          ageSeconds: Math.floor(cacheAgeMs / 1000),
+        },
+      },
+      200,
+      {
+        ...corsHeaders,
+        "Cache-Control": "public, max-age=20",
+      }
+    );
+  }
+
+  try {
+    const [discord, music, steam] = await Promise.all([
+      fetchDiscordPresence(discordUserId),
+      fetchYouTubePlaylist(youtubePlaylistId, youtubeApiKey),
+      fetchSteamGaming(steamId, steamKey),
+    ]);
+
+    const payload = {
+      discord,
+      music,
+      steam,
+      meta: {
+        fetchedAt: new Date().toISOString(),
+        cache: "miss",
+        ageSeconds: 0,
+      },
+    };
+
+    if (env.PLAYGROUND_KV) {
+      ctx.waitUntil(
+        env.PLAYGROUND_KV.put(
+          NOW_CACHE_KEY,
+          JSON.stringify({
+            cachedAt: now,
+            configSig,
+            payload,
+          }),
+          { expirationTtl: KV_TTL_SECONDS }
+        )
+      );
+    }
+
+    return jsonResponse(payload, 200, {
+      ...corsHeaders,
+      "Cache-Control": wantsRefresh ? "no-store" : "public, max-age=20",
+    });
+  } catch (err) {
+    const errMsg = err instanceof Error ? err.message : String(err);
+    console.error(
+      JSON.stringify({
+        event: "now_feed_error",
+        error: errMsg,
+      })
+    );
+
+    if (cached?.payload) {
+      return jsonResponse(
+        {
+          ...cached.payload,
+          meta: {
+            ...cached.payload.meta,
+            cache: "stale-fallback",
+            stale: true,
+            ageSeconds: Math.floor(cacheAgeMs / 1000),
+            warning: errMsg,
+          },
+        },
+        200,
+        {
+          ...corsHeaders,
+          "Cache-Control": "no-store",
+        }
+      );
+    }
+
+    return jsonResponse(
+      { error: "Unable to load Now Feed right now.", detail: errMsg },
+      502,
+      corsHeaders
+    );
+  }
+}
+
+function timeStrToMinutes(hhmm) {
+  const parts = String(hhmm || "").split(":");
+  if (parts.length !== 2) return null;
+  const h = Number(parts[0]);
+  const m = Number(parts[1]);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return null;
+  return h * 60 + m;
+}
+
+function minutesToTimeStr(mins) {
+  const h = String(Math.floor(mins / 60)).padStart(2, "0");
+  const m = String(mins % 60).padStart(2, "0");
+  return h + ":" + m;
+}
+
+function computeWibFreeSlots(busySlots) {
+  const workStart = 7 * 60;
+  const workEnd = 21 * 60;
+  const normalizedBusy = (Array.isArray(busySlots) ? busySlots : [])
+    .map((s) => ({
+      start: Math.max(workStart, timeStrToMinutes(s.start) ?? workStart),
+      end: Math.min(workEnd, timeStrToMinutes(s.end) ?? workStart),
+    }))
+    .filter((s) => s.end > s.start)
+    .sort((a, b) => a.start - b.start);
+
+  const free = [];
+  let cursor = workStart;
+  for (const slot of normalizedBusy) {
+    if (slot.start > cursor) {
+      free.push(minutesToTimeStr(cursor) + "-" + minutesToTimeStr(slot.start));
+    }
+    if (slot.end > cursor) {
+      cursor = slot.end;
+    }
+  }
+  if (cursor < workEnd) {
+    free.push(minutesToTimeStr(cursor) + "-" + minutesToTimeStr(workEnd));
+  }
+  return free;
+}
+
+function getWibDateStrings() {
+  const now = new Date();
+  const fmt = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+  const timeFmt = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Jakarta",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+  const todayStr = fmt.format(now);
+  const tomorrowStr = fmt.format(new Date(now.getTime() + 24 * 60 * 60 * 1000));
+  return {
+    todayStr,
+    tomorrowStr,
+    currentWibTime: timeFmt.format(now),
+  };
+}
+
+async function fetchCalendarSummaryForDay(dateStr, env) {
+  const kv = env.PLAYGROUND_KV;
+  const cacheKey = "ai:cal:" + dateStr;
+  if (kv) {
+    const cached = await kv.get(cacheKey, "json").catch(() => null);
+    if (cached && cached.summary) {
+      return cached;
+    }
+  }
+
+  try {
+    const queryPath = "/api/calendar/availability?date=" + encodeURIComponent(dateStr);
+    const res = env.CALENDAR_SERVICE
+      ? await env.CALENDAR_SERVICE.fetch("https://calendar.internal" + queryPath, {
+          headers: { "User-Agent": USER_AGENT },
+          signal: AbortSignal.timeout(5000),
+        })
+      : await fetch(CALENDAR_AVAILABILITY_URL + "?date=" + encodeURIComponent(dateStr), {
+          headers: { "User-Agent": USER_AGENT },
+          signal: AbortSignal.timeout(5000),
+        });
+    if (!res.ok) return null;
+    const json = await res.json();
+    const busy = Array.isArray(json?.busySlots) ? json.busySlots : [];
+    const free = computeWibFreeSlots(busy);
+    const busyText =
+      busy.length > 0
+        ? busy.map((s) => s.start + "-" + s.end).join(", ")
+        : "none";
+    const freeText = free.length > 0 ? free.join(", ") : "fully booked";
+    const summary =
+      dateStr +
+      " (live=" +
+      Boolean(json?.live) +
+      "): free WIB slots [" +
+      freeText +
+      "], busy slots [" +
+      busyText +
+      "]";
+    const record = { summary, live: Boolean(json?.live) };
+    if (kv) {
+      await kv.put(cacheKey, JSON.stringify(record), { expirationTtl: 120 });
+    }
+    return record;
+  } catch {
+    return null;
+  }
+}
+
+async function buildLivePortfolioContext(env) {
+  const { todayStr, tomorrowStr, currentWibTime } = getWibDateStrings();
+  const lines = [
+    "Current WIB time (Asia/Jakarta): " + todayStr + " " + currentWibTime,
+  ];
+  const sources = {
+    staticProfile: true,
+    githubKv: false,
+    nowKv: false,
+    calendarLive: false,
+  };
+
+  const [ghCached, nowCached, calToday, calTomorrow] = await Promise.all([
+    env.PLAYGROUND_KV
+      ? env.PLAYGROUND_KV.get(CACHE_KEY, "json").catch(() => null)
+      : null,
+    env.PLAYGROUND_KV
+      ? env.PLAYGROUND_KV.get(NOW_CACHE_KEY, "json").catch(() => null)
+      : null,
+    fetchCalendarSummaryForDay(todayStr, env),
+    fetchCalendarSummaryForDay(tomorrowStr, env),
+  ]);
+
+  const ghData = ghCached?.payload || null;
+  if (ghData?.summary) {
+    sources.githubKv = true;
+    lines.push(
+      "Live GitHub summary: " +
+        ghData.summary.totalContributions +
+        " contributions in the last year, " +
+        ghData.summary.totalCommits +
+        " commits, " +
+        ghData.summary.publicRepos +
+        " public non-fork repos."
+    );
+    if (Array.isArray(ghData.repos) && ghData.repos.length > 0) {
+      const repoSummaries = ghData.repos
+        .slice(0, 5)
+        .map(
+          (r) =>
+            r.name +
+            " (" +
+            (r.language?.name || "misc") +
+            ", pushed " +
+            (r.pushedAt ? r.pushedAt.slice(0, 10) : "recently") +
+            ")"
+        )
+        .join("; ");
+      lines.push("Recent active GitHub repos: " + repoSummaries);
+    }
+  }
+
+  const nowData = nowCached?.payload || null;
+  if (nowData) {
+    sources.nowKv = true;
+    if (nowData.discord?.status === "live") {
+      const acts = (nowData.discord.activities || [])
+        .map((a) => a.name + (a.details ? " - " + a.details : ""))
+        .join(", ");
+      lines.push(
+        "Live Discord status (" +
+          (nowData.discord.username || "mharisputras") +
+          "): " +
+          nowData.discord.discordStatus +
+          (nowData.discord.customStatus
+            ? ' ("' + nowData.discord.customStatus + '")'
+            : "") +
+          (acts ? " | Active apps: " + acts : "")
+      );
+    }
+    if (
+      nowData.music?.status === "live" &&
+      Array.isArray(nowData.music.tracks) &&
+      nowData.music.tracks.length > 0
+    ) {
+      const topSongs = nowData.music.tracks
+        .slice(0, 4)
+        .map((t) => '"' + t.title + '" by ' + t.artist)
+        .join(", ");
+      lines.push(
+        'Live YouTube Music rotation playlist "' +
+          (nowData.music.playlist?.title || "Jack of All Trades") +
+          '" (' +
+          (nowData.music.playlist?.itemCount ?? nowData.music.tracks.length) +
+          " tracks): newest additions are " +
+          topSongs
+      );
+    }
+  }
+
+  const calSummaries = [calToday?.summary, calTomorrow?.summary].filter(Boolean);
+  if (calSummaries.length > 0) {
+    sources.calendarLive = Boolean(calToday?.live || calTomorrow?.live);
+    lines.push("Live Google Calendar availability:");
+    for (const s of calSummaries) {
+      lines.push("- " + s);
+    }
+  }
+
+  return {
+    liveText: lines.join("\n"),
+    sources,
+  };
+}
+
+async function handleAskHaris(request, env, ctx, corsHeaders) {
+  if (!env.AI) {
+    return jsonResponse(
+      { error: "Cloudflare Workers AI binding (AI) is not configured." },
+      503,
+      corsHeaders
+    );
+  }
+
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonResponse({ error: "Invalid JSON payload." }, 400, corsHeaders);
+  }
+
+  const question = String(body?.question || "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!question || question.length > 500) {
+    return jsonResponse(
+      { error: "Question is required (max 500 characters)." },
+      400,
+      corsHeaders
+    );
+  }
+
+  const clientIp =
+    request.headers.get("cf-connecting-ip") ||
+    request.headers.get("x-real-ip") ||
+    "unknown-ip";
+
+  const now = Date.now();
+  const { todayStr } = getWibDateStrings();
+  let ipRlKey = null;
+  let ipRlRecord = null;
+  let dailyKey = "ai:daily:" + todayStr;
+  let dailyCount = 0;
+
+  if (env.PLAYGROUND_KV) {
+    const ipHash = await sha256Hex(clientIp);
+    ipRlKey = "ai:rl:" + ipHash;
+    const [rlVal, dailyVal] = await Promise.all([
+      env.PLAYGROUND_KV.get(ipRlKey, "json"),
+      env.PLAYGROUND_KV.get(dailyKey, "json"),
+    ]);
+    ipRlRecord = rlVal;
+    dailyCount = Number(dailyVal?.count || 0);
+
+    if (dailyCount >= AI_DAILY_LIMIT) {
+      return jsonResponse(
+        {
+          error:
+            "Daily free AI quota cap has been reached for today. Please try again tomorrow.",
+          code: "DAILY_CAP_REACHED",
+        },
+        429,
+        corsHeaders
+      );
+    }
+
+    if (
+      ipRlRecord &&
+      ipRlRecord.resetAt > now &&
+      ipRlRecord.count >= AI_RATE_MAX
+    ) {
+      const waitSec = Math.max(
+        1,
+        Math.ceil((ipRlRecord.resetAt - now) / 1000)
+      );
+      return jsonResponse(
+        {
+          error:
+            "Rate limit reached (max " +
+            AI_RATE_MAX +
+            " questions per 10 minutes). Try again in " +
+            waitSec +
+            "s.",
+          code: "RATE_LIMITED",
+          retryAfter: waitSec,
+        },
+        429,
+        {
+          ...corsHeaders,
+          "Retry-After": String(waitSec),
+        }
+      );
+    }
+  }
+
+  const rawHistory = Array.isArray(body?.history) ? body.history : [];
+  const safeHistory = rawHistory
+    .filter(
+      (m) =>
+        m &&
+        (m.role === "user" || m.role === "assistant") &&
+        typeof m.content === "string" &&
+        m.content.trim().length > 0
+    )
+    .slice(-6)
+    .map((m) => ({
+      role: m.role,
+      content: m.content.trim().slice(0, 800),
+    }));
+
+  const { liveText, sources } = await buildLivePortfolioContext(env);
+
+  const systemPrompt = [
+    "You are the official portfolio assistant on Muhammad Haris Putra Sulastianto's personal website.",
+    "Speak in the third person about Haris (e.g., 'Haris built...' or 'Haris menggunakan...').",
+    "Automatically reply in the same language as the user's latest question (Indonesian or English).",
+    "Keep answers concise, clear, accurate, and conversational (under 180 words unless listing specs).",
+    "Strictly ground every fact in the STATIC PORTFOLIO FACTS and LIVE CONTEXT below. Never invent grades/GPA, phone numbers, unreleased projects, private calendar event titles, or credentials.",
+    "If something is not in the provided facts, state politely that it is not listed in his portfolio and suggest contacting mharisputras.work@gmail.com or scheduling via #schedule.",
+    "",
+    "=== STATIC PORTFOLIO FACTS ===",
+    HARIS_PORTFOLIO_CONTEXT,
+    "",
+    "=== LIVE CONTEXT ===",
+    liveText,
+  ].join("\n");
+
+  const messages = [
+    { role: "system", content: systemPrompt },
+    ...safeHistory,
+    { role: "user", content: question },
+  ];
+
+  const startMs = Date.now();
+  try {
+    let timerId;
+    const timeoutPromise = new Promise((_, reject) => {
+      timerId = setTimeout(
+        () => reject(new Error("Workers AI request timed out")),
+        AI_TIMEOUT_MS
+      );
+    });
+
+    const aiRes = await Promise.race([
+      env.AI.run(AI_MODEL, {
+        messages,
+        max_tokens: 420,
+        temperature: 0.35,
+      }),
+      timeoutPromise,
+    ]).finally(() => clearTimeout(timerId));
+
+    const answer = String(
+      aiRes?.response ||
+        aiRes?.choices?.[0]?.message?.content ||
+        ""
+    ).trim();
+
+    if (!answer) {
+      throw new Error("Workers AI returned an empty response.");
+    }
+
+    const durationMs = Math.max(1, Date.now() - startMs);
+    const neurons = aiRes?.usage?.neurons ?? null;
+
+    if (env.PLAYGROUND_KV && ipRlKey) {
+      const nextCount =
+        ipRlRecord && ipRlRecord.resetAt > now ? ipRlRecord.count + 1 : 1;
+      const nextResetAt =
+        ipRlRecord && ipRlRecord.resetAt > now
+          ? ipRlRecord.resetAt
+          : now + AI_RATE_WINDOW_SEC * 1000;
+      const ttl = Math.max(60, Math.ceil((nextResetAt - now) / 1000));
+
+      ctx.waitUntil(
+        Promise.all([
+          env.PLAYGROUND_KV.put(
+            ipRlKey,
+            JSON.stringify({ count: nextCount, resetAt: nextResetAt }),
+            { expirationTtl: ttl }
+          ),
+          env.PLAYGROUND_KV.put(
+            dailyKey,
+            JSON.stringify({ count: dailyCount + 1 }),
+            { expirationTtl: 86400 }
+          ),
+        ])
+      );
+    }
+
+    return jsonResponse(
+      {
+        answer,
+        meta: {
+          model: AI_MODEL,
+          durationMs,
+          neurons:
+            typeof neurons === "number"
+              ? Number(neurons.toFixed(2))
+              : null,
+          contextSources: sources,
+          remainingInWindow: Math.max(
+            0,
+            AI_RATE_MAX -
+              (ipRlRecord && ipRlRecord.resetAt > now ? ipRlRecord.count + 1 : 1)
+          ),
+        },
+      },
+      200,
+      {
+        ...corsHeaders,
+        "Cache-Control": "no-store",
+      }
+    );
+  } catch (err) {
+    const errMsg = err instanceof Error ? err.message : String(err);
+    console.error(
+      JSON.stringify({
+        event: "workers_ai_error",
+        model: AI_MODEL,
+        error: errMsg,
+      })
+    );
+    return jsonResponse(
+      {
+        error: "Unable to generate a response right now.",
+        detail: errMsg,
+      },
+      502,
+      corsHeaders
+    );
+  }
+}
+
 export default {
   async fetch(request, env, ctx) {
     const origin = request.headers.get("Origin") || "";
@@ -1389,8 +2398,22 @@ export default {
           username: env.GITHUB_USERNAME || "mhps-null",
           hasToken: Boolean(env.GITHUB_TOKEN && env.GITHUB_TOKEN.trim()),
           hasD1: Boolean(env.PLAYGROUND_DB),
+          hasAI: Boolean(env.AI),
           hasTurnstile: Boolean(
             env.TURNSTILE_SECRET && env.TURNSTILE_SECRET.trim()
+          ),
+          discordUserId: env.DISCORD_USER_ID || "486492676619894784",
+          hasSteam: Boolean(
+            env.STEAM_API_KEY &&
+              env.STEAM_API_KEY.trim() &&
+              env.STEAM_ID &&
+              env.STEAM_ID.trim()
+          ),
+          hasYoutubePlaylist: Boolean(
+            env.YOUTUBE_API_KEY &&
+              env.YOUTUBE_API_KEY.trim() &&
+              env.YOUTUBE_PLAYLIST_ID &&
+              env.YOUTUBE_PLAYLIST_ID.trim()
           ),
         },
         200,
@@ -1403,6 +2426,14 @@ export default {
       request.method === "GET"
     ) {
       return handleGithubTelemetry(request, env, ctx, corsHeaders);
+    }
+
+    if (url.pathname === "/api/now" && request.method === "GET") {
+      return handleNowFeed(request, env, ctx, corsHeaders);
+    }
+
+    if (url.pathname === "/api/ai/ask" && request.method === "POST") {
+      return handleAskHaris(request, env, ctx, corsHeaders);
     }
 
     if (url.pathname === "/api/guestbook" && request.method === "GET") {

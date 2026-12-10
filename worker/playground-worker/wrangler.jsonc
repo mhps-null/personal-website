@@ -18,8 +18,20 @@
   },
   "vars": {
     "GITHUB_USERNAME": "mhps-null",
-    "TURNSTILE_HOSTNAMES": "mhps-null.vercel.app,mhps.my.id,www.mhps.my.id"
+    "TURNSTILE_HOSTNAMES": "mhps-null.vercel.app,mhps.my.id,www.mhps.my.id",
+    "DISCORD_USER_ID": "486492676619894784",
+    "STEAM_ID": "76561198876763315",
+    "YOUTUBE_PLAYLIST_ID": "PLaxzD1eD5ML0MyJXopc0X1RtabJ5TwcyJ"
   },
+  "ai": {
+    "binding": "AI"
+  },
+  "services": [
+    {
+      "binding": "CALENDAR_SERVICE",
+      "service": "contact-form-worker"
+    }
+  ],
   "kv_namespaces": [
     {
       "binding": "PLAYGROUND_KV",
@@ -36,4 +48,6 @@
   // Secrets (never commit):
   // npx wrangler secret put GITHUB_TOKEN
   // npx wrangler secret put TURNSTILE_SECRET
+  // npx wrangler secret put YOUTUBE_API_KEY
+  // npx wrangler secret put STEAM_API_KEY
 }
