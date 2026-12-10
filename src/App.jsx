@@ -71,17 +71,20 @@ function App() {
   }, []);
 
   const isCustomPcPage = pathname === "/custom-pc";
-  const isPlaygroundPage = pathname === "/playground";
+  const isPlaygroundGuestbook = pathname === "/playground/guestbook";
+  const isPlaygroundPage = pathname === "/playground" || isPlaygroundGuestbook;
 
   useEffect(() => {
     if (isCustomPcPage) {
       document.title = "Custom PC — mharisputras";
+    } else if (isPlaygroundGuestbook) {
+      document.title = "D1 Guestbook — mharisputras";
     } else if (isPlaygroundPage) {
       document.title = "Playground — mharisputras";
     } else {
       document.title = "mharisputras";
     }
-  }, [isCustomPcPage, isPlaygroundPage]);
+  }, [isCustomPcPage, isPlaygroundGuestbook, isPlaygroundPage]);
 
   return (
     <div className="min-h-screen bg-paper text-ink dark:bg-charcoal dark:text-chalk">
@@ -102,7 +105,12 @@ function App() {
           {isCustomPcPage ? (
             <CustomPcPage onNavigate={navigate} />
           ) : isPlaygroundPage ? (
-            <PlaygroundPage onNavigate={navigate} />
+            <PlaygroundPage
+              onNavigate={navigate}
+              activeExperiment={
+                isPlaygroundGuestbook ? "guestbook" : "telemetry"
+              }
+            />
           ) : (
             <>
               <HeroSection onNavigate={navigate} />

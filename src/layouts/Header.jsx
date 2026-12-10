@@ -57,9 +57,11 @@ const Header = ({ onNavigate, currentPath = "/" }) => {
         >
           {NAV_LINKS.map((link) => {
             const isActive =
-              link.href.startsWith("/") &&
-              !link.href.includes("#") &&
-              currentPath === link.href;
+              link.href === "/playground"
+                ? currentPath.startsWith("/playground")
+                : link.href.startsWith("/") &&
+                  !link.href.includes("#") &&
+                  currentPath === link.href;
             return (
               <a
                 key={link.name}

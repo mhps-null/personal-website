@@ -1,6 +1,7 @@
 import { useState } from "react";
 import ContributionHeatmap from "../components/Playground/ContributionHeatmap";
 import ActivityPulse from "../components/Playground/ActivityPulse";
+import GuestbookSection from "../components/Playground/GuestbookSection";
 import {
   createSampleTelemetry,
   formatRelativeTime,
@@ -9,14 +10,19 @@ import {
 
 const SAMPLE_TELEMETRY = createSampleTelemetry();
 
-export default function PlaygroundPage({ onNavigate }) {
+export default function PlaygroundPage({
+  onNavigate,
+  activeExperiment = "telemetry",
+}) {
   const { data, status, error, needsToken, isRefreshing, refreshNow } =
     useGithubTelemetry();
   const [selectedDate, setSelectedDate] = useState(null);
   const [preferLiveOnly, setPreferLiveOnly] = useState(false);
   const [previewSampleMatrix, setPreviewSampleMatrix] = useState(false);
 
-  const handleBack = (e, target) => {
+  const isGuestbook = activeExperiment === "guestbook";
+
+  const handleLinkNav = (e, target) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
       return;
     }
@@ -67,7 +73,7 @@ export default function PlaygroundPage({ onNavigate }) {
         <div>
           <a
             href="/"
-            onClick={(e) => handleBack(e, "/")}
+            onClick={(e) => handleLinkNav(e, "/")}
             className="inline-flex items-center gap-1.5 text-sm text-ink-muted hover:text-ink dark:text-chalk-muted dark:hover:text-chalk"
           >
             <span aria-hidden="true">←</span>
@@ -81,7 +87,7 @@ export default function PlaygroundPage({ onNavigate }) {
               Playground
             </h1>
             <p className="font-mono text-xs text-ink-muted dark:text-chalk-muted">
-              Cloudflare Workers · KV Cache · External Telemetry
+              Cloudflare Workers · KV Cache · D1 SQLite · Turnstile
             </p>
           </div>
 
@@ -89,71 +95,91 @@ export default function PlaygroundPage({ onNavigate }) {
             <em className="font-serif text-[17.5px] text-ink dark:text-chalk">
               Live systems and interactive experiments.
             </em>{" "}
-            A space for connecting this site to external services on the edge.
-            Currently running{" "}
-            <span className="font-mono text-[13.5px] text-ink dark:text-chalk">
-              #01 GitHub Live Telemetry
-            </span>{" "}
-            powered by{" "}
+            A space for connecting this site to external services and serverless
+            primitives on the edge — powered by{" "}
             <span className="font-mono text-[13.5px] text-ink dark:text-chalk">
               playground-worker
-            </span>{" "}
-            and Workers KV.
+            </span>
+            , Workers KV, and Cloudflare D1.
           </p>
 
-          {/* Experiment registry & status bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
-              <span className="inline-flex items-center gap-1.5 rounded border border-rule bg-paper-subtle px-2 py-1 text-ink dark:border-rule-dark dark:bg-charcoal-subtle dark:text-chalk">
-                <span
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    meta.isSample || status === "error"
-                      ? "bg-amber-500"
-                      : status === "loading"
-                        ? "bg-ink-muted animate-pulse dark:bg-chalk-muted"
-                        : "bg-emerald-500"
-                  }`}
-                />
-                #01 github-telemetry
-              </span>
-              <span className="inline-flex items-center rounded border border-dashed border-rule px-2 py-1 text-ink-muted/75 dark:border-rule-dark dark:text-chalk-muted/70">
-                #02 d1-guestbook · next
-              </span>
-            </div>
+          {/* Experiment registry tabs */}
+          <div className="flex flex-wrap items-center gap-2 pt-1 font-mono text-[11px]">
+            <a
+              href="/playground"
+              onClick={(e) => handleLinkNav(e, "/playground")}
+              aria-current={!isGuestbook ? "page" : undefined}
+              className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1.5 ${
+                !isGuestbook
+                  ? "border-ink bg-ink text-paper dark:border-chalk dark:bg-chalk dark:text-charcoal"
+                  : "border-rule bg-paper-subtle text-ink-muted hover:border-ink-muted hover:text-ink dark:border-rule-dark dark:bg-charcoal-subtle dark:text-chalk-muted dark:hover:border-chalk-muted dark:hover:text-chalk"
+              }`}
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  meta.isSample || status === "error"
+                    ? "bg-amber-500"
+                    : status === "loading"
+                      ? "bg-current animate-pulse"
+                      : "bg-emerald-500"
+                }`}
+              />
+              #01 github-telemetry
+            </a>
+
+            <a
+              href="/playground/guestbook"
+              onClick={(e) => handleLinkNav(e, "/playground/guestbook")}
+              aria-current={isGuestbook ? "page" : undefined}
+              className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1.5 ${
+                isGuestbook
+                  ? "border-ink bg-ink text-paper dark:border-chalk dark:bg-chalk dark:text-charcoal"
+                  : "border-rule bg-paper-subtle text-ink-muted hover:border-ink-muted hover:text-ink dark:border-rule-dark dark:bg-charcoal-subtle dark:text-chalk-muted dark:hover:border-chalk-muted dark:hover:text-chalk"
+              }`}
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              #02 d1-guestbook
+            </a>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-rule pt-3 dark:border-rule-dark">
-            <p
-              aria-live="polite"
-              className="font-mono text-[11px] text-ink-muted dark:text-chalk-muted"
-            >
-              {statusText}
-            </p>
+          {!isGuestbook && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-rule pt-3 dark:border-rule-dark">
+              <p
+                aria-live="polite"
+                className="font-mono text-[11px] text-ink-muted dark:text-chalk-muted"
+              >
+                {statusText}
+              </p>
 
-            <div className="flex items-center gap-2">
-              {status === "error" && !data && (
+              <div className="flex items-center gap-2">
+                {status === "error" && !data && (
+                  <button
+                    type="button"
+                    onClick={() => setPreferLiveOnly((v) => !v)}
+                    className="rounded-md border border-rule px-2.5 py-1 font-mono text-[11px] text-ink-muted hover:text-ink dark:border-rule-dark dark:text-chalk-muted dark:hover:text-chalk"
+                  >
+                    {preferLiveOnly ? "Show sample preview" : "Hide sample"}
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={() => setPreferLiveOnly((v) => !v)}
-                  className="rounded-md border border-rule px-2.5 py-1 font-mono text-[11px] text-ink-muted hover:text-ink dark:border-rule-dark dark:text-chalk-muted dark:hover:text-chalk"
+                  onClick={refreshNow}
+                  disabled={isRefreshing}
+                  className="inline-flex h-8 items-center rounded-md border border-rule bg-paper-subtle px-3 font-mono text-[11px] font-medium text-ink hover:border-ink-muted disabled:opacity-50 dark:border-rule-dark dark:bg-charcoal-subtle dark:text-chalk dark:hover:border-chalk-muted"
                 >
-                  {preferLiveOnly ? "Show sample preview" : "Hide sample"}
+                  {isRefreshing ? "Syncing…" : "Sync now"}
                 </button>
-              )}
-              <button
-                type="button"
-                onClick={refreshNow}
-                disabled={isRefreshing}
-                className="inline-flex h-8 items-center rounded-md border border-rule bg-paper-subtle px-3 font-mono text-[11px] font-medium text-ink hover:border-ink-muted disabled:opacity-50 dark:border-rule-dark dark:bg-charcoal-subtle dark:text-chalk dark:hover:border-chalk-muted"
-              >
-                {isRefreshing ? "Syncing…" : "Sync now"}
-              </button>
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </header>
 
-      {/* Setup notice when GITHUB_TOKEN isn't bound yet */}
+      {isGuestbook ? (
+        <GuestbookSection />
+      ) : (
+        <>
+          {/* Setup notice when GITHUB_TOKEN isn't bound yet */}
       {(needsToken || status === "error") && (
         <section className="grid grid-cols-1 gap-6 border-t border-rule pt-8 dark:border-rule-dark md:grid-cols-[190px_1fr] md:gap-10">
           <div className="space-y-1">
@@ -469,6 +495,8 @@ export default function PlaygroundPage({ onNavigate }) {
                 ))}
               </div>
             </section>
+          )}
+            </>
           )}
         </>
       )}
