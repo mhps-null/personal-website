@@ -1,8 +1,14 @@
 <!doctype html>
-<html lang="en" class="scroll-smooth">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
+    <title>mharisputras</title>
+    <meta
+      name="description"
+      content="Personal desktop portfolio of Muhammad Haris Putra Sulastianto (mharisputras), Computer Science student at Institut Teknologi Bandung."
+    />
 
     <link rel="icon" type="image/svg+xml" href="/favicon/favicon.svg" />
     <link rel="icon" type="image/png" href="/favicon/favicon-96x96.png" sizes="96x96" />
@@ -10,41 +16,208 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/favicon/apple-touch-icon.png" />
     <link rel="manifest" href="/favicon/site.webmanifest" />
 
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&display=swap"
-    />
-
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>mharisputras</title>
-
     <meta property="og:title" content="mharisputras" />
     <meta
       property="og:description"
-      content="Computer Science student at ITB. Web development, game systems, and computer architecture."
+      content="Computer Science student at ITB. Interactive pixel desktop portfolio and professional mode — systems, games, full-stack web tools, and custom PC hardware."
     />
-    <meta property="og:image" content="https://mhps-null.vercel.app/preview.png" />
+    <meta property="og:image" content="https://mhps.my.id/preview.png" />
+    <meta property="og:type" content="website" />
 
     <script>
       (function () {
         try {
-          var stored = localStorage.getItem("theme");
-          var isLight = stored === "light";
-          document.documentElement.classList.toggle("dark", !isLight);
-          var meta = document.querySelector('meta[name="color-scheme"]');
-          if (meta) {
-            meta.content = isLight ? "light" : "dark";
+          var q = new URLSearchParams(location.search).get("sky");
+          var saved = localStorage.getItem("haris_sky_pref");
+          function bandungSky() {
+            var now = new Date(Date.now() + 7 * 3600000);
+            var mins = now.getUTCHours() * 60 + now.getUTCMinutes();
+            if (mins >= 330 && mins < 1020) return "day";
+            if (mins >= 1020 && mins < 1140) return "dusk";
+            return "night";
           }
+          var sky = (q === "day" || q === "dusk" || q === "night")
+            ? q
+            : (saved === "day" || saved === "dusk" || saved === "night")
+              ? saved
+              : bandungSky();
+          document.documentElement.dataset.sky = sky;
         } catch (e) {
-          document.documentElement.classList.add("dark");
+          document.documentElement.dataset.sky = "day";
         }
       })();
     </script>
   </head>
   <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
+    <!-- Living Bandung Pixel Sky Canvas (Pure 2D Canvas, 0% WebGL) -->
+    <canvas id="sky-canvas" aria-hidden="true"></canvas>
+
+    <!-- Main Interactive OS Desktop -->
+    <main id="os-desktop">
+      <!-- Top OS Menu Bar (True 3-Column 1fr auto 1fr Grid — Clock Dead-Center!) -->
+      <header id="os-menubar" class="os-menubar">
+        <div class="menu-left">
+          <button type="button" class="brand-btn" data-menu-home title="Focus Haris.md">
+            <img class="brand-mh-svg" src="/assets/logos/logo_03_cpu.svg" width="24" height="24" alt="" aria-hidden="true" style="display:block;image-rendering:pixelated;" />
+            <strong class="brand-label-text">mharisputras</strong>
+          </button>
+          <span class="menu-divider menu-hide-xl" aria-hidden="true"></span>
+          <span class="menu-active-app menu-hide-xl" data-active-app>Haris.md</span>
+          <button type="button" class="menu-pill-btn menu-hide-md" data-menu-tidy title="Arrange open windows side-by-side">
+            <svg width="11" height="11" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
+              <rect x="1" y="1" width="4" height="10" fill="none" stroke="currentColor" stroke-width="1.5"/>
+              <rect x="7" y="1" width="4" height="10" fill="none" stroke="currentColor" stroke-width="1.5"/>
+            </svg>
+            <span>Arrange</span>
+          </button>
+          <button type="button" class="menu-pill-btn menu-hide-md" data-menu-palette title="Search apps & commands (Ctrl+K)">
+            <svg width="11" height="11" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
+              <rect x="2" y="2" width="5" height="5" fill="none" stroke="currentColor" stroke-width="1.5"/>
+              <rect x="7" y="7" width="2" height="2" fill="currentColor"/>
+              <rect x="9" y="9" width="2" height="2" fill="currentColor"/>
+            </svg>
+            <span>Search</span>
+          </button>
+        </div>
+
+        <div class="menu-center">
+          <button type="button" class="menu-clock-btn" data-menu-clock title="Bandung Time (WIB / GMT+7) · Click to schedule an appointment">
+            <svg class="clock-ico" width="11" height="11" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
+              <rect x="3" y="1" width="6" height="1" fill="currentColor"/>
+              <rect x="3" y="10" width="6" height="1" fill="currentColor"/>
+              <rect x="1" y="3" width="1" height="6" fill="currentColor"/>
+              <rect x="10" y="3" width="1" height="6" fill="currentColor"/>
+              <rect x="2" y="2" width="1" height="1" fill="currentColor"/>
+              <rect x="9" y="2" width="1" height="1" fill="currentColor"/>
+              <rect x="2" y="9" width="1" height="1" fill="currentColor"/>
+              <rect x="9" y="9" width="1" height="1" fill="currentColor"/>
+              <rect x="5" y="3" width="1" height="4" fill="currentColor"/>
+              <rect x="6" y="6" width="3" height="1" fill="currentColor"/>
+            </svg>
+            <span class="menu-clock" data-wib-clock>WIB</span>
+          </button>
+        </div>
+
+        <div class="menu-right">
+          <div class="menu-seg" role="group" aria-label="Bandung sky theme and motion">
+            <button type="button" data-sky-btn="day" class="is-active" aria-pressed="true">Day</button>
+            <button type="button" data-sky-btn="dusk" aria-pressed="false">Dusk</button>
+            <button type="button" data-sky-btn="night" aria-pressed="false">Night</button>
+            <button type="button" class="menu-motion-btn menu-hide-xs" data-menu-motion aria-pressed="false" aria-label="Pause background and UI animations" title="Pause animations (static wallpaper, 0% CPU)">
+              <svg class="motion-ico-pause" width="10" height="10" viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true">
+                <rect x="2" y="1" width="2" height="8" fill="currentColor"/>
+                <rect x="6" y="1" width="2" height="8" fill="currentColor"/>
+              </svg>
+              <svg class="motion-ico-play" width="10" height="10" viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true" hidden>
+                <rect x="2" y="1" width="2" height="8" fill="currentColor"/>
+                <rect x="4" y="2" width="2" height="6" fill="currentColor"/>
+                <rect x="6" y="3" width="1" height="4" fill="currentColor"/>
+                <rect x="7" y="4" width="1" height="2" fill="currentColor"/>
+              </svg>
+            </button>
+          </div>
+          <button type="button" class="menu-pill-btn menu-hide-sm" data-menu-music aria-pressed="false" aria-label="Toggle background music" title="Play background lo-fi music (Web Audio)">
+            <svg class="music-note-ico" width="11" height="11" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
+              <rect x="5" y="1" width="6" height="2" fill="currentColor"/>
+              <rect x="5" y="3" width="1" height="6" fill="currentColor"/>
+              <rect x="10" y="3" width="1" height="5" fill="currentColor"/>
+              <rect x="2" y="8" width="4" height="3" fill="currentColor"/>
+              <rect x="7" y="7" width="4" height="3" fill="currentColor"/>
+            </svg>
+            <span class="eq-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="menu-lbl-lg">Music</span>
+          </button>
+          <button type="button" class="menu-pill-btn menu-hide-lg" data-menu-sfx aria-pressed="true" aria-label="Toggle UI sound effects" title="Toggle UI click sound effects">
+            <svg class="sfx-ico" width="12" height="12" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
+              <rect x="1" y="4" width="2" height="4" fill="currentColor"/>
+              <rect x="3" y="3" width="1" height="6" fill="currentColor"/>
+              <rect x="4" y="2" width="2" height="8" fill="currentColor"/>
+              <rect class="sfx-wave" x="8" y="4" width="1" height="4" fill="currentColor"/>
+              <rect class="sfx-wave" x="10" y="3" width="1" height="6" fill="currentColor"/>
+            </svg>
+            <span class="sfx-text">SFX</span>
+          </button>
+          <button type="button" class="menu-pill-btn menu-widgets-btn" data-menu-widgets aria-expanded="false" aria-controls="os-widget-drawer" aria-label="Toggle Widgets panel" title="Widgets & quick controls">
+            <svg class="wdg-btn-ico" width="12" height="12" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
+              <rect x="1" y="1" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.5"/>
+              <rect x="7" y="2" width="1" height="8" fill="currentColor"/>
+              <rect x="8" y="3" width="2" height="2" fill="currentColor"/>
+              <rect x="8" y="6" width="2" height="2" fill="currentColor"/>
+            </svg>
+            <span class="menu-lbl-xl">Widgets</span>
+          </button>
+          <span class="mode-switch-spacer" aria-hidden="true"></span>
+        </div>
+      </header>
+
+      <!-- Left & Right Desktop Icon Rails -->
+      <nav id="rail-left" class="desk-rail desk-rail-left" aria-label="Primary portfolio apps"></nav>
+      <nav id="rail-right" class="desk-rail desk-rail-right" aria-label="Interactive tools and contact apps"></nav>
+
+      <!-- Floating Multitasking Windows Layer -->
+      <div id="windows-layer"></div>
+
+      <!-- Bottom Pixel Dock -->
+      <nav id="os-dock" class="os-dock" aria-label="Application dock"></nav>
+
+      <!-- Right-Docked Pixel Control Strip & Widgets Drawer -->
+      <aside id="os-widget-drawer" class="os-widget-drawer" aria-label="Widgets and quick controls" hidden></aside>
+    </main>
+
+    <!-- Desktop Right-Click Context Menu -->
+    <div id="os-context-menu" class="os-context-menu" role="menu" hidden>
+      <button type="button" class="ctx-item" data-ctx="app:terminal" role="menuitem">Open Terminal.exe</button>
+      <button type="button" class="ctx-item" data-ctx="app:queens" role="menuitem">Launch Queens.exe</button>
+      <button type="button" class="ctx-item" data-ctx="app:custompc" role="menuitem">Inspect CustomPC.sys</button>
+      <button type="button" class="ctx-item" data-ctx="app:synth" role="menuitem">Open Synth.app</button>
+      <div class="ctx-sep"></div>
+      <button type="button" class="ctx-item" data-ctx="sky:day" role="menuitem">Sky: Bandung Day</button>
+      <button type="button" class="ctx-item" data-ctx="sky:dusk" role="menuitem">Sky: Bandung Dusk</button>
+      <button type="button" class="ctx-item" data-ctx="sky:night" role="menuitem">Sky: Bandung Night</button>
+      <button type="button" class="ctx-item" data-ctx="motion" data-ctx-motion role="menuitem">Pause Animations (Static Mode)</button>
+      <div class="ctx-sep"></div>
+      <button type="button" class="ctx-item" data-ctx="tidy" role="menuitem">Tile open windows</button>
+      <button type="button" class="ctx-item" data-ctx="doc" role="menuitem">Switch to Professional Mode</button>
+    </div>
+
+    <!-- ⌘K Quick Command Palette -->
+    <div id="os-palette" class="os-palette-backdrop" role="dialog" aria-modal="true" aria-label="Quick command palette" hidden>
+      <div class="os-palette-box">
+        <input
+          type="text"
+          class="pal-input"
+          data-pal-input
+          placeholder="Type an app, sky mode, or command..."
+          autocomplete="off"
+        />
+        <div class="pal-list" data-pal-list></div>
+      </div>
+    </div>
+
+    <!-- 1-Click Professional Mode Masterpiece Overlay -->
+    <section id="clean-doc-layer" class="clean-doc-layer" aria-label="Professional Portfolio Mode" hidden></section>
+
+    <!-- Single Persistent Global Mode Switch (Pixel-Locked Across Both Modes) -->
+    <div id="global-mode-switch" class="global-mode-switch" data-switch-tone="light" role="group" aria-label="Switch portfolio mode">
+      <button type="button" class="gms-btn is-active" data-mode-btn="os" aria-pressed="true" title="Interactive Haris OS Desktop">
+        <svg class="gms-ico" width="12" height="12" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
+          <rect x="1" y="1" width="10" height="7" fill="none" stroke="currentColor" stroke-width="1.5"/>
+          <rect x="4" y="9" width="4" height="1" fill="currentColor"/>
+          <rect x="3" y="10" width="6" height="1" fill="currentColor"/>
+        </svg>
+        <span class="gms-full">Haris OS</span><span class="gms-sm">OS</span>
+      </button>
+      <button type="button" class="gms-btn" data-mode-btn="doc" aria-pressed="false" title="Professional Recruiter Mode">
+        <svg class="gms-ico" width="12" height="12" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
+          <rect x="2" y="1" width="8" height="10" fill="none" stroke="currentColor" stroke-width="1.5"/>
+          <rect x="4" y="4" width="4" height="1" fill="currentColor"/>
+          <rect x="4" y="6" width="4" height="1" fill="currentColor"/>
+          <rect x="4" y="8" width="2" height="1" fill="currentColor"/>
+        </svg>
+        <span class="gms-full">Professional</span><span class="gms-sm">Pro</span>
+      </button>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
   </body>
 </html>
