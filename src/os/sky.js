@@ -193,7 +193,7 @@ export class BandungSkyEngine {
     this.rafId = null;
     this.lastTime = 0;
     this.frameMs = 0.4;
-    this.reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    this.reducedMotion = false;
     this.pixelScale = 3;
 
     // Smooth cursor parallax state (-1..+1)

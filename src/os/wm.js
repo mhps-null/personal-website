@@ -111,11 +111,7 @@ export class HarisWindowManager {
       if (saved === "off") return true;
       if (saved === "on") return false;
     } catch {}
-    try {
-      return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    } catch {
-      return false;
-    }
+    return false; // Default: animations ON (user can pause anytime via ⏸ or Widgets switch)
   }
 
   setReducedMotion(reduced, { persist = true, silent = false } = {}) {
