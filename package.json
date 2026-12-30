@@ -4,8 +4,13 @@
   "version": "4.0.0",
   "type": "module",
   "scripts": {
+    "knowledge:build": "node scripts/build-knowledge.mjs",
+    "knowledge:check": "node scripts/privacy-check.mjs",
+    "predev": "node scripts/build-knowledge.mjs",
     "dev": "vite",
+    "prebuild": "node scripts/build-knowledge.mjs && node scripts/privacy-check.mjs",
     "build": "vite build",
+    "postbuild": "node scripts/privacy-check.mjs --dist",
     "lint": "eslint .",
     "preview": "vite preview"
   },

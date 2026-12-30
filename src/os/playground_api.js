@@ -4,6 +4,7 @@
 export const PLAYGROUND_WORKER_BASE = "https://playground-worker.mhps-null.workers.dev";
 export const GITHUB_TELEMETRY_ENDPOINT = `${PLAYGROUND_WORKER_BASE}/api/github/telemetry`;
 export const ASK_HARIS_ENDPOINT = `${PLAYGROUND_WORKER_BASE}/api/ai/ask`;
+export const JOB_FIT_ENDPOINT = `${PLAYGROUND_WORKER_BASE}/api/ai/job-fit`;
 export const GUESTBOOK_ENDPOINT = `${PLAYGROUND_WORKER_BASE}/api/guestbook`;
 export const GUESTBOOK_UPVOTE_ENDPOINT = `${GUESTBOOK_ENDPOINT}/upvote`;
 
@@ -73,6 +74,40 @@ export async function askHarisLive(question, history = []) {
     throw new Error(data.error || `Workers AI request failed (${res.status})`);
   }
   return data;
+}
+
+export async function analyzeJobFitLive(jobDescription) {
+  const res = await fetch(JOB_FIT_ENDPOINT, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({ jd: jobDescription }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.report) {
+    throw new Error(data.error || `Job-fit request failed (${res.status})`);
+  }
+  return data;
+}
+
+// Safely render a small Markdown subset (bold, inline code, safe links, line breaks).
+export function formatRichText(text = "") {
+  const escaped = String(text)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+  return escaped
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(
+      /\[([^\]]+)\]\(((?:https?:\/\/|mailto:)[^\s)]+|\/[^\s)]*)\)/g,
+      '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>'
+    )
+    .replace(/^(\s*)[-*]\s+(.+)$/gm, "$1• $2")
+    .replace(/\n/g, "<br>");
 }
 
 export function readLocalVotedSet() {

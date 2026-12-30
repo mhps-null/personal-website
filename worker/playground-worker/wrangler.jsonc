@@ -18,6 +18,7 @@
   },
   "vars": {
     "GITHUB_USERNAME": "mhps-null",
+    "KNOWLEDGE_URL": "https://mhps.my.id/knowledge.json",
     "TURNSTILE_HOSTNAMES": "mhps-null.vercel.app,mhps.my.id,www.mhps.my.id",
     "DISCORD_USER_ID": "486492676619894784",
     "STEAM_ID": "76561198876763315",

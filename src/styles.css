@@ -2541,6 +2541,86 @@ button {
   gap: 8px;
 }
 
+.ask-sources {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 11px;
+}
+
+.ask-source-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border: 1px solid var(--hairline);
+  background: var(--win-surface);
+  color: var(--accent);
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10.5px;
+  text-decoration: none;
+}
+
+.ask-source-link:hover {
+  border-color: var(--accent);
+  text-decoration: underline;
+}
+
+.jd-intro {
+  margin: 0 0 8px;
+}
+
+.jd-form {
+  align-items: start;
+}
+
+.jd-textarea {
+  min-height: 108px;
+  resize: vertical;
+  line-height: 1.5;
+  font-size: 13px;
+}
+
+.jd-result {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.jd-empty {
+  margin: 0;
+}
+
+.jd-report-body {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.jd-skill-row {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.jd-skill-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.jd-skill-tag {
+  border: 1px solid var(--hairline);
+  background: var(--win-subtle);
+  padding: 2px 6px;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10.5px;
+  color: var(--ink);
+}
+
 /* ---------- 7. Schedule.cal (Live Google Calendar Scheduler & Modal) ---------- */
 .err-text { color: var(--err); }
 

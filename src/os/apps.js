@@ -12,6 +12,8 @@ import { mountNowFeedWidget } from "./nowfeed.js";
 import {
   fetchGithubTelemetry,
   askHarisLive,
+  analyzeJobFitLive,
+  formatRichText,
   fetchGuestbookLive,
   postGuestbookLive,
   toggleGuestbookUpvoteLive,
@@ -105,7 +107,7 @@ export const APP_DEFS = {
     height: 556,
     rail: "right",
     dock: true,
-    desc: "365-day heatmap, guestbook, live Now Feed & Ask Haris AI",
+    desc: "365-day heatmap, guestbook, Now Feed, Ask Haris AI & JD Fit",
   },
   schedule: {
     id: "schedule",
@@ -923,7 +925,7 @@ function mountSkillsApp(root, os) {
 // 6. PLAYGROUND (365-DAY HEATMAP, GUESTBOOK, NOW FEED, ASK HARIS — IN-PLACE)
 // =========================================================================
 function mountPlaygroundApp(root, os, opts = {}) {
-  let tab = ["github", "guestbook", "now", "ask"].includes(opts.tab) ? opts.tab : "github";
+  let tab = ["github", "guestbook", "now", "ask", "jd"].includes(opts.tab) ? opts.tab : "github";
   let telemetry = null;
   let guestbookEntries = [];
   let gbLoaded = false;
@@ -935,6 +937,8 @@ function mountPlaygroundApp(root, os, opts = {}) {
   ];
   let aiHistory = [];
   let aiPending = false;
+  let jdResult = null;
+  let jdPending = false;
   let hoverInfo = "Hover any square to inspect daily commit telemetry";
 
   function fallbackAnswer(q) {
@@ -953,6 +957,7 @@ function mountPlaygroundApp(root, os, opts = {}) {
           <button type="button" class="seg-btn" data-pgtab="guestbook">#02 Guestbook</button>
           <button type="button" class="seg-btn" data-pgtab="now">#03 Now Feed</button>
           <button type="button" class="seg-btn" data-pgtab="ask">#04 Ask Haris AI</button>
+          <button type="button" class="seg-btn" data-pgtab="jd">#05 JD Fit</button>
         </div>
         <span class="mono-xs muted">Cloudflare Workers · D1 · KV</span>
       </div>
@@ -1107,7 +1112,13 @@ function mountPlaygroundApp(root, os, opts = {}) {
     logEl.innerHTML = chatLog.map((m) => `
       <div class="ask-msg is-${m.role}">
         <span class="mono-xs muted">${m.role === "bot" ? "HARIS AI · WORKERS AI" : "YOU"}</span>
-        <p>${esc(m.text).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")}</p>
+        <p>${formatRichText(m.text)}</p>
+        ${m.sources?.length ? `
+          <div class="ask-sources">
+            <span class="mono-xs muted">Sources</span>
+            ${m.sources.map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" class="ask-source-link">${esc(s.title)}</a>`).join("")}
+          </div>
+        ` : ""}
       </div>
     `).join("");
     logEl.scrollTop = logEl.scrollHeight;
@@ -1204,7 +1215,7 @@ function mountPlaygroundApp(root, os, opts = {}) {
       });
     } else if (tab === "now") {
       nowFeedApi = mountNowFeedWidget(bodyEl, { variant: "os", audio: os.audio });
-    } else {
+    } else if (tab === "ask") {
       bodyEl.innerHTML = `
         <div class="ask-wrap">
           <div class="ask-log" data-ask-log></div>
@@ -1235,7 +1246,7 @@ function mountPlaygroundApp(root, os, opts = {}) {
         renderChatLog();
         try {
           const data = await askHarisLive(clean, aiHistory);
-          chatLog[chatLog.length - 1] = { role: "bot", text: data.answer };
+          chatLog[chatLog.length - 1] = { role: "bot", text: data.answer, sources: data.sources || [] };
           aiHistory.push({ role: "user", content: clean }, { role: "assistant", content: data.answer });
         } catch {
           chatLog[chatLog.length - 1] = { role: "bot", text: fallbackAnswer(clean) };
@@ -1256,6 +1267,92 @@ function mountPlaygroundApp(root, os, opts = {}) {
         submitAsk(qInput?.value || "");
         if (qInput) qInput.value = "";
       });
+    } else if (tab === "jd") {
+      bodyEl.innerHTML = `
+        <div class="ask-wrap jd-wrap">
+          <p class="mono-xs muted jd-intro">Paste a job description — Haris AI maps it to real portfolio evidence and honest gaps.</p>
+          <form class="ask-form jd-form" data-jd-form>
+            <textarea name="jd" class="px-input jd-textarea" maxlength="6000" required placeholder="Paste the job description here (min 40 characters)…"></textarea>
+            <button type="submit" class="px-btn px-btn-primary" data-jd-submit>Analyze fit</button>
+          </form>
+          <div class="jd-result" data-jd-result></div>
+        </div>
+      `;
+      const renderJdResult = () => {
+        const out = bodyEl.querySelector("[data-jd-result]");
+        if (!out) return;
+        if (jdPending) {
+          out.innerHTML = `
+            <div class="ask-msg is-bot">
+              <span class="mono-xs muted">HARIS AI · JD FIT</span>
+              <p>Analyzing the job description against 22 projects…</p>
+            </div>
+          `;
+          return;
+        }
+        if (!jdResult) {
+          out.innerHTML = `<p class="mono-xs muted jd-empty">Ready when you are. Nothing is stored — the job description is only used for this analysis.</p>`;
+          return;
+        }
+        if (jdResult.error) {
+          out.innerHTML = `
+            <div class="ask-msg is-bot jd-error">
+              <span class="mono-xs muted">HARIS AI · JD FIT</span>
+              <p>${esc(jdResult.error)}</p>
+            </div>
+          `;
+          return;
+        }
+        const skills = Array.isArray(jdResult.matchedSkills) ? jdResult.matchedSkills : [];
+        const sources = Array.isArray(jdResult.sources) ? jdResult.sources : [];
+        out.innerHTML = `
+          <div class="ask-msg is-bot jd-report">
+            <span class="mono-xs muted">HARIS AI · JD FIT</span>
+            <div class="jd-report-body">${formatRichText(jdResult.report || "")}</div>
+            ${skills.length ? `
+              <div class="jd-skill-row">
+                <span class="mono-xs muted">Matched keywords</span>
+                <div class="jd-skill-list">${skills.map((s) => `<span class="jd-skill-tag">${esc(s)}</span>`).join("")}</div>
+              </div>
+            ` : ""}
+            ${sources.length ? `
+              <div class="ask-sources">
+                <span class="mono-xs muted">Evidence</span>
+                ${sources.map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" class="ask-source-link">${esc(s.title)}</a>`).join("")}
+              </div>
+            ` : ""}
+          </div>
+        `;
+      };
+      renderJdResult();
+      const form = bodyEl.querySelector("[data-jd-form]");
+      const jdInput = form?.querySelector('[name="jd"]');
+      const submitBtn = bodyEl.querySelector("[data-jd-submit]");
+      form?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const text = String(jdInput?.value || "").trim();
+        if (text.length < 40 || jdPending) return;
+        jdPending = true;
+        jdResult = null;
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = "…";
+        }
+        os.audio.playSfx("click");
+        renderJdResult();
+        try {
+          jdResult = await analyzeJobFitLive(text);
+        } catch (err) {
+          jdResult = { error: err instanceof Error ? err.message : "Job-fit analysis failed." };
+        } finally {
+          jdPending = false;
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = "Analyze fit";
+          }
+          if (tab === "jd") renderJdResult();
+        }
+      });
     }
   }
 
@@ -1271,7 +1368,7 @@ function mountPlaygroundApp(root, os, opts = {}) {
   renderTab();
   return {
     selectTab(nextTab) {
-      if (!["github", "guestbook", "now", "ask"].includes(nextTab) || tab === nextTab) return;
+      if (!["github", "guestbook", "now", "ask", "jd"].includes(nextTab) || tab === nextTab) return;
       tab = nextTab;
       renderTab();
     },

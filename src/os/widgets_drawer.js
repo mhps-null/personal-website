@@ -10,6 +10,7 @@
 
 import { NOW_FEED_ENDPOINT } from "./nowfeed.js";
 import { WORKER_BASE, getJakartaNow } from "./scheduler.js";
+import { formatRichText } from "./playground_api.js";
 
 const GITHUB_TELEMETRY_ENDPOINT =
   "https://playground-worker.mhps-null.workers.dev/api/github/telemetry";
@@ -892,6 +893,7 @@ export class PixelWidgetsDrawer {
       this.askState = {
         q: question,
         answer: data.answer,
+        sources: Array.isArray(data.sources) ? data.sources : [],
         durationMs: data.meta?.durationMs || null,
       };
     } catch (err) {
@@ -958,7 +960,13 @@ export class PixelWidgetsDrawer {
       this.askOutEl.innerHTML = `
         <div class="wdg-ask-reply">
           <div class="wdg-ask-q">${esc(this.askState.q)}</div>
-          <div class="wdg-ask-text">${esc(this.askState.answer).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")}</div>
+          <div class="wdg-ask-text">${formatRichText(this.askState.answer)}</div>
+          ${this.askState.sources?.length ? `
+            <div class="ask-sources">
+              <span class="mono-xs muted">Sources</span>
+              ${this.askState.sources.map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" class="ask-source-link">${esc(s.title)}</a>`).join("")}
+            </div>
+          ` : ""}
           <div class="wdg-ask-foot">
             <span>${esc(secText)}</span>
             <button type="button" class="wdg-footer-btn" data-wdg-ask-clear>Clear</button>

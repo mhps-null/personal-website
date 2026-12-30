@@ -1296,11 +1296,90 @@
   border-color: var(--p-accent);
 }
 
-.pro-ask-bubble strong {
+.pro-ask-bubble > strong {
   display: block;
   font-size: 12px;
   color: var(--p-muted);
   margin-bottom: 4px;
+}
+
+.pro-ask-bubble .ask-sources {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 11px;
+}
+
+.pro-ask-bubble .ask-source-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border: 1px solid var(--p-line);
+  background: var(--p-bg);
+  color: var(--p-accent);
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10.5px;
+  text-decoration: none;
+}
+
+.pro-ask-bubble .ask-source-link:hover {
+  border-color: var(--p-accent);
+  text-decoration: underline;
+}
+
+.jd-wrap .jd-intro {
+  margin-bottom: 10px;
+}
+
+.pro-jd-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.pro-jd-form .jd-textarea {
+  min-height: 112px;
+  resize: vertical;
+  line-height: 1.55;
+}
+
+.jd-wrap .jd-result {
+  margin-top: 12px;
+}
+
+.jd-wrap .jd-report-body {
+  margin-top: 4px;
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+.jd-wrap .jd-skill-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 10px;
+}
+
+.jd-wrap .jd-skill-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.jd-wrap .jd-skill-tag {
+  border: 1px solid var(--p-line);
+  background: var(--p-bg);
+  padding: 2px 7px;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10.5px;
+  color: var(--p-ink);
+}
+
+.jd-wrap .jd-empty {
+  margin-top: 12px;
 }
 
 .pro-ask-chips {
@@ -1725,6 +1804,13 @@
   gap: 16px;
   font-size: 13px;
   color: var(--p-muted);
+}
+
+.pro-footer-links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
 }
 
 /* ---------- Responsive Breakpoints (320px to 2560px) ---------- */

@@ -1,3 +1,6 @@
+import { buildJobFitMessages, buildPortfolioPrompt, loadKnowledge } from "./knowledge.js";
+import { handleMcpRequest } from "./mcp.js";
+
 const CACHE_KEY = "github:telemetry:v2";
 const REFRESH_LOCK_KEY = "github:refresh_lock";
 const NOW_CACHE_KEY = "now:feed:v3";
@@ -20,26 +23,14 @@ const AI_RATE_MAX = 12;
 const AI_DAILY_LIMIT = 180;
 const AI_TIMEOUT_MS = 22000;
 const AI_MODEL = "@cf/aisingapore/gemma-sea-lion-v4-27b-it";
+const JOB_FIT_RATE_WINDOW_SEC = 600;
+const JOB_FIT_RATE_MAX = 6;
+const JOB_FIT_DAILY_LIMIT = 60;
+const JOB_FIT_TIMEOUT_MS = 24000;
+const JOB_FIT_MAX_CHARS = 6000;
 const CALENDAR_AVAILABILITY_URL =
   "https://contact-form-worker.mhps-null.workers.dev/api/calendar/availability";
 const USER_AGENT = "mhps-playground-worker/1.0";
-
-const HARIS_PORTFOLIO_CONTEXT = [
-  "Identity: Muhammad Haris Putra Sulastianto (handle: mhps-null / mharisputras), Computer Science undergraduate student at Institut Teknologi Bandung (ITB), Indonesia.",
-  "Tagline: Building software, games, and computer systems — from low-level x86 kernels and desktop solvers to full-stack web tools and custom PC hardware.",
-  "Selected Projects:",
-  "1) Minimal x86 OS (C, x86, OSDev, QEMU): Basic operating system written in C with a custom kernel and low-level system handling. Repo: https://github.com/mhps-null/Operating-System",
-  "2) Digital Library System (Next.js, FastAPI, Docker, Python): Semantic book retrieval system using Latent Semantic Analysis (LSA) and PCA for search and recommendation. Repo: https://github.com/mhps-null/Semantic-Digital-Library",
-  "3) Queens LinkedIn Solver (C++, Qt, CMake, Ninja): Desktop game solver implementing a brute-force search algorithm. Repo: https://github.com/mhps-null/Tucil1_13524053",
-  "4) Marketplace & Donation App (Flet, PostgreSQL, MVC): Platform built with MVC architecture and relational data modeling. Repo: https://github.com/mhps-null/Software-Engineering-ITB",
-  "5) Matrix Computation System (Java, JavaFX, Maven, Scene Builder): Linear algebra tool implementing numerical methods. Repo: https://github.com/mhps-null/Matrix-Computation-System",
-  "6) Built & Configured Custom PC (/custom-pc, July 12, 2025): AM5 workstation built for sustained compilation, systems work, video editing, and gaming.",
-  "   - Specs: AMD Ryzen 7 9700X, Palit GeForce RTX 5070 GamingPro, ASUS TUF Gaming B650M-E WiFi (mATX), Team T-Force Delta RGB DDR5 32 GB (2x16 GB) 6000 MHz, MSI SPATIUM M480 PRO 2 TB PCIe 4.0 NVMe, DeepCool AG400 PLUS dual-fan air cooler, ADATA XPG Core Reactor II 750W 80+ Gold Modular, Ocypus Gamma C70 White case.",
-  "   - Peripherals: Skyworth H24G30Q monitor, VortexSeries Mono 100 White keyboard, VortexSeries Oni R1 mouse, Oxihom FM7217 mesh chair.",
-  "Skills: Software Engineering (Python, C, C++, C#, JavaScript, Java, React, Tailwind CSS), PC Builder & Systems (PC assembly, hardware setup, troubleshooting, BIOS configuration, OS installation), Game Development (Godot Engine, GDScript, game logic, scene management, state machine), Image & Video Editing (DaVinci Resolve, Capcut, Kdenlive, GIMP, Krita, PicsArt).",
-  "Playground Experiments: #01 github-telemetry (/playground), #02 d1-guestbook (/playground/guestbook), #03 now-feed (/playground/now), #04 ask-haris (/playground/ai).",
-  "Schedule & Contact: Meeting hours 07:00-21:00 WIB (GMT+7 / Asia/Jakarta) via interactive calendar on the home page (#schedule), Email: mharisputras.work@gmail.com, GitHub: https://github.com/mhps-null, LinkedIn: https://linkedin.com/in/mharisputras, Instagram: https://instagram.com/mharisputras, Discord: user ID 486492676619894784.",
-].join("\n");
 
 const ALLOWED_EXACT_ORIGINS = new Set([
   "https://mhps.my.id",
@@ -149,7 +140,9 @@ function getCorsHeaders(origin) {
       ? origin
       : "https://mhps-null.vercel.app",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Allow-Headers":
+      "Content-Type, Accept, MCP-Protocol-Version, Mcp-Session-Id",
+    "Access-Control-Expose-Headers": "Mcp-Session-Id, MCP-Protocol-Version",
     Vary: "Origin",
   };
 }
@@ -2255,22 +2248,15 @@ async function handleAskHaris(request, env, ctx, corsHeaders) {
       content: m.content.trim().slice(0, 800),
     }));
 
-  const { liveText, sources } = await buildLivePortfolioContext(env);
-
-  const systemPrompt = [
-    "You are the official portfolio assistant on Muhammad Haris Putra Sulastianto's personal website.",
-    "Speak in the third person about Haris (e.g., 'Haris built...' or 'Haris menggunakan...').",
-    "Automatically reply in the same language as the user's latest question (Indonesian or English).",
-    "Keep answers concise, clear, accurate, and conversational (under 180 words unless listing specs).",
-    "Strictly ground every fact in the STATIC PORTFOLIO FACTS and LIVE CONTEXT below. Never invent grades/GPA, phone numbers, unreleased projects, private calendar event titles, or credentials.",
-    "If something is not in the provided facts, state politely that it is not listed in his portfolio and suggest contacting mharisputras.work@gmail.com or scheduling via #schedule.",
-    "",
-    "=== STATIC PORTFOLIO FACTS ===",
-    HARIS_PORTFOLIO_CONTEXT,
-    "",
-    "=== LIVE CONTEXT ===",
-    liveText,
-  ].join("\n");
+  const [{ liveText, sources: liveSources }, knowledge] = await Promise.all([
+    buildLivePortfolioContext(env),
+    loadKnowledge(env),
+  ]);
+  const { systemPrompt, sources: projectSources } = buildPortfolioPrompt(
+    knowledge,
+    question,
+    liveText
+  );
 
   const messages = [
     { role: "system", content: systemPrompt },
@@ -2338,6 +2324,7 @@ async function handleAskHaris(request, env, ctx, corsHeaders) {
     return jsonResponse(
       {
         answer,
+        sources: projectSources,
         meta: {
           model: AI_MODEL,
           durationMs,
@@ -2345,7 +2332,8 @@ async function handleAskHaris(request, env, ctx, corsHeaders) {
             typeof neurons === "number"
               ? Number(neurons.toFixed(2))
               : null,
-          contextSources: sources,
+          contextSources: { ...liveSources, knowledgeProjects: projectSources.map((s) => s.id) },
+          sources: projectSources,
           remainingInWindow: Math.max(
             0,
             AI_RATE_MAX -
@@ -2371,6 +2359,209 @@ async function handleAskHaris(request, env, ctx, corsHeaders) {
     return jsonResponse(
       {
         error: "Unable to generate a response right now.",
+        detail: errMsg,
+      },
+      502,
+      corsHeaders
+    );
+  }
+}
+
+async function handleJobFit(request, env, ctx, corsHeaders) {
+  if (!env.AI) {
+    return jsonResponse(
+      { error: "Cloudflare Workers AI binding (AI) is not configured." },
+      503,
+      corsHeaders
+    );
+  }
+
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonResponse({ error: "Invalid JSON payload." }, 400, corsHeaders);
+  }
+
+  const jd = String(body?.jd ?? body?.jobDescription ?? "")
+    .replace(/\r\n/g, "\n")
+    .trim();
+
+  if (jd.length < 40) {
+    return jsonResponse(
+      { error: "Job description is required (min 40 characters)." },
+      400,
+      corsHeaders
+    );
+  }
+  if (jd.length > JOB_FIT_MAX_CHARS) {
+    return jsonResponse(
+      { error: `Job description is too long (max ${JOB_FIT_MAX_CHARS} characters).` },
+      400,
+      corsHeaders
+    );
+  }
+
+  const clientIp =
+    request.headers.get("cf-connecting-ip") ||
+    request.headers.get("x-real-ip") ||
+    "unknown-ip";
+  const now = Date.now();
+  const { todayStr } = getWibDateStrings();
+  let ipRlKey = null;
+  let ipRlRecord = null;
+  let dailyKey = "jobfit:daily:" + todayStr;
+  let dailyCount = 0;
+
+  if (env.PLAYGROUND_KV) {
+    const ipHash = await sha256Hex(clientIp);
+    ipRlKey = "jobfit:rl:" + ipHash;
+    const [rlVal, dailyVal] = await Promise.all([
+      env.PLAYGROUND_KV.get(ipRlKey, "json"),
+      env.PLAYGROUND_KV.get(dailyKey, "json"),
+    ]);
+    ipRlRecord = rlVal;
+    dailyCount = Number(dailyVal?.count || 0);
+
+    if (dailyCount >= JOB_FIT_DAILY_LIMIT) {
+      return jsonResponse(
+        {
+          error:
+            "Daily free job-fit quota cap has been reached for today. Please try again tomorrow.",
+          code: "DAILY_CAP_REACHED",
+        },
+        429,
+        corsHeaders
+      );
+    }
+
+    if (
+      ipRlRecord &&
+      ipRlRecord.resetAt > now &&
+      ipRlRecord.count >= JOB_FIT_RATE_MAX
+    ) {
+      const waitSec = Math.max(
+        1,
+        Math.ceil((ipRlRecord.resetAt - now) / 1000)
+      );
+      return jsonResponse(
+        {
+          error:
+            "Job-fit rate limit reached (max " +
+            JOB_FIT_RATE_MAX +
+            " analyses per 10 minutes). Try again in " +
+            waitSec +
+            "s.",
+          code: "RATE_LIMITED",
+          retryAfter: waitSec,
+        },
+        429,
+        { ...corsHeaders, "Retry-After": String(waitSec) }
+      );
+    }
+  }
+
+  const [{ liveText, sources: liveSources }, knowledge] = await Promise.all([
+    buildLivePortfolioContext(env),
+    loadKnowledge(env),
+  ]);
+  const { messages, analysis } = buildJobFitMessages(knowledge, jd, liveText);
+
+  const startMs = Date.now();
+  try {
+    let timerId;
+    const timeoutPromise = new Promise((_, reject) => {
+      timerId = setTimeout(
+        () => reject(new Error("Workers AI job-fit request timed out")),
+        JOB_FIT_TIMEOUT_MS
+      );
+    });
+
+    const aiRes = await Promise.race([
+      env.AI.run(AI_MODEL, {
+        messages,
+        max_tokens: 520,
+        temperature: 0.25,
+      }),
+      timeoutPromise,
+    ]).finally(() => clearTimeout(timerId));
+
+    const report = String(
+      aiRes?.response || aiRes?.choices?.[0]?.message?.content || ""
+    ).trim();
+    if (!report) {
+      throw new Error("Workers AI returned an empty job-fit response.");
+    }
+
+    const durationMs = Math.max(1, Date.now() - startMs);
+    const neurons = aiRes?.usage?.neurons ?? null;
+
+    if (env.PLAYGROUND_KV && ipRlKey) {
+      const nextCount =
+        ipRlRecord && ipRlRecord.resetAt > now ? ipRlRecord.count + 1 : 1;
+      const nextResetAt =
+        ipRlRecord && ipRlRecord.resetAt > now
+          ? ipRlRecord.resetAt
+          : now + JOB_FIT_RATE_WINDOW_SEC * 1000;
+      const ttl = Math.max(60, Math.ceil((nextResetAt - now) / 1000));
+      ctx.waitUntil(
+        Promise.all([
+          env.PLAYGROUND_KV.put(
+            ipRlKey,
+            JSON.stringify({ count: nextCount, resetAt: nextResetAt }),
+            { expirationTtl: ttl }
+          ),
+          env.PLAYGROUND_KV.put(
+            dailyKey,
+            JSON.stringify({ count: dailyCount + 1 }),
+            { expirationTtl: 86400 }
+          ),
+        ])
+      );
+    }
+
+    return jsonResponse(
+      {
+        report,
+        matchedSkills: analysis.matchedSkills,
+        sources: analysis.sources,
+        meta: {
+          model: AI_MODEL,
+          durationMs,
+          neurons:
+            typeof neurons === "number"
+              ? Number(neurons.toFixed(2))
+              : null,
+          contextSources: {
+            ...liveSources,
+            knowledgeProjects: analysis.sources.map((s) => s.id),
+          },
+          sources: analysis.sources,
+          remainingInWindow: Math.max(
+            0,
+            JOB_FIT_RATE_MAX -
+              (ipRlRecord && ipRlRecord.resetAt > now ? ipRlRecord.count + 1 : 1)
+          ),
+        },
+      },
+      200,
+      {
+        ...corsHeaders,
+        "Cache-Control": "no-store",
+      }
+    );
+  } catch (err) {
+    const errMsg = err instanceof Error ? err.message : String(err);
+    console.error(
+      JSON.stringify({
+        event: "workers_ai_jobfit_error",
+        model: AI_MODEL,
+        error: errMsg,
+      })
+    );
+    return jsonResponse(
+      {
+        error: "Unable to analyze the job description right now.",
         detail: errMsg,
       },
       502,
@@ -2434,6 +2625,14 @@ export default {
 
     if (url.pathname === "/api/ai/ask" && request.method === "POST") {
       return handleAskHaris(request, env, ctx, corsHeaders);
+    }
+
+    if (url.pathname === "/api/ai/job-fit" && request.method === "POST") {
+      return handleJobFit(request, env, ctx, corsHeaders);
+    }
+
+    if (url.pathname === "/mcp" || url.pathname === "/mcp/") {
+      return handleMcpRequest(request, env, corsHeaders);
     }
 
     if (url.pathname === "/api/guestbook" && request.method === "GET") {

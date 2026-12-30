@@ -18,6 +18,7 @@ function resolveRouteTarget(pathname, hash) {
   if (clean === "/playground/guestbook") return { app: "playground", opts: { tab: "guestbook" } };
   if (clean === "/playground/now") return { app: "playground", opts: { tab: "now" } };
   if (clean === "/playground/ai") return { app: "playground", opts: { tab: "ask" } };
+  if (clean === "/playground/jd") return { app: "playground", opts: { tab: "jd" } };
   if (clean === "/schedule" || hash === "#schedule") return { app: "schedule" };
   if (clean === "/contact" || hash === "#contact") return { app: "contact" };
   return null;

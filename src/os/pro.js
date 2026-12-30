@@ -15,6 +15,8 @@ import { mountNowFeedWidget } from "./nowfeed.js";
 import {
   fetchGithubTelemetry,
   askHarisLive,
+  analyzeJobFitLive,
+  formatRichText,
   fetchGuestbookLive,
   postGuestbookLive,
   toggleGuestbookUpvoteLive,
@@ -56,7 +58,7 @@ export class ProfessionalPortfolioView {
     this.selectedSkill = null;
     this.pcTab = "cutaway"; // cutaway | photos
     this.activePartId = "gpu";
-    this.pgTab = "now"; // now | ask | guestbook
+    this.pgTab = "now"; // now | ask | jd | guestbook
     this.schedulerApi = null;
     this.nowFeedApi = null;
     this.guestbookEntries = [];
@@ -64,6 +66,8 @@ export class ProfessionalPortfolioView {
     this.telemetry = null;
     this.aiHistory = [];
     this.aiPending = false;
+    this.jdResult = null;
+    this.jdPending = false;
     this.turnstileApi = null;
     this.turnstileToken = "";
     this.chatLog = [
@@ -279,6 +283,11 @@ export class ProfessionalPortfolioView {
 
           <footer class="pro-footer">
             <span>${esc(PROFILE.name)} (${esc(PROFILE.handle)})</span>
+            <span class="pro-footer-links">
+              <a href="/llms.txt" target="_blank" rel="noopener noreferrer" class="pro-link">llms.txt</a>
+              <a href="/resume.json" target="_blank" rel="noopener noreferrer" class="pro-link">resume.json</a>
+              <a href="https://playground-worker.mhps-null.workers.dev/mcp" target="_blank" rel="noopener noreferrer" class="pro-link">MCP</a>
+            </span>
             <button type="button" class="pro-text-action" data-switch-os>Open interactive Haris OS desktop</button>
           </footer>
         </main>
@@ -966,6 +975,7 @@ export class ProfessionalPortfolioView {
           <div class="pro-tabs" role="tablist" aria-label="Engineering log">
             <button type="button" class="pro-tab" data-ppg="now">Now Feed</button>
             <button type="button" class="pro-tab" data-ppg="ask">Ask Haris AI</button>
+            <button type="button" class="pro-tab" data-ppg="jd">JD Fit</button>
             <button type="button" class="pro-tab" data-ppg="guestbook">Guestbook</button>
           </div>
         </div>
@@ -1049,7 +1059,13 @@ export class ProfessionalPortfolioView {
           logEl.innerHTML = this.chatLog.map((m) => `
             <div class="pro-ask-bubble is-${m.role}">
               <strong>${m.role === "bot" ? "Haris AI" : "You"}</strong>
-              ${esc(m.text).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")}
+              <div class="pro-ask-text">${formatRichText(m.text)}</div>
+              ${m.sources?.length ? `
+                <div class="ask-sources">
+                  <span class="pro-code-meta">Sources</span>
+                  ${m.sources.map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" class="ask-source-link">${esc(s.title)}</a>`).join("")}
+                </div>
+              ` : ""}
             </div>
           `).join("");
           logEl.scrollTop = logEl.scrollHeight;
@@ -1073,7 +1089,7 @@ export class ProfessionalPortfolioView {
           syncChat();
           try {
             const data = await askHarisLive(clean, this.aiHistory);
-            this.chatLog[this.chatLog.length - 1] = { role: "bot", text: data.answer };
+            this.chatLog[this.chatLog.length - 1] = { role: "bot", text: data.answer, sources: data.sources || [] };
             this.aiHistory.push({ role: "user", content: clean }, { role: "assistant", content: data.answer });
           } catch {
             this.chatLog[this.chatLog.length - 1] = { role: "bot", text: fallbackAnswer(clean) };
@@ -1091,6 +1107,92 @@ export class ProfessionalPortfolioView {
           e.preventDefault();
           submit(qInput?.value || "");
           if (qInput) qInput.value = "";
+        });
+      } else if (this.pgTab === "jd") {
+        modBody.innerHTML = `
+          <div class="pro-ask-shell jd-wrap">
+            <p class="pro-code-meta jd-intro">Paste a job description — Haris AI maps it to real projects, skills, and honest gaps.</p>
+            <form class="pro-jd-form" data-pjd-form>
+              <textarea name="jd" class="pro-textarea jd-textarea" maxlength="6000" required placeholder="Paste the job description here (min 40 characters)…"></textarea>
+              <button type="submit" class="pro-btn pro-btn-primary" data-pjd-submit>Analyze fit</button>
+            </form>
+            <div class="jd-result" data-pjd-result></div>
+          </div>
+        `;
+        const renderJd = () => {
+          const out = modBody.querySelector("[data-pjd-result]");
+          if (!out) return;
+          if (this.jdPending) {
+            out.innerHTML = `
+              <div class="pro-ask-bubble jd-report">
+                <strong>Haris AI · JD Fit</strong>
+                Analyzing the job description against 22 projects…
+              </div>
+            `;
+            return;
+          }
+          if (!this.jdResult) {
+            out.innerHTML = `<p class="pro-code-meta jd-empty">Ready when you are. Nothing is stored — the job description is only used for this analysis.</p>`;
+            return;
+          }
+          if (this.jdResult.error) {
+            out.innerHTML = `
+              <div class="pro-ask-bubble jd-error">
+                <strong>Haris AI · JD Fit</strong>
+                ${esc(this.jdResult.error)}
+              </div>
+            `;
+            return;
+          }
+          const skills = Array.isArray(this.jdResult.matchedSkills) ? this.jdResult.matchedSkills : [];
+          const sources = Array.isArray(this.jdResult.sources) ? this.jdResult.sources : [];
+          out.innerHTML = `
+            <div class="pro-ask-bubble jd-report">
+              <strong>Haris AI · JD Fit</strong>
+              <div class="jd-report-body">${formatRichText(this.jdResult.report || "")}</div>
+              ${skills.length ? `
+                <div class="jd-skill-row">
+                  <span class="pro-code-meta">Matched keywords</span>
+                  <div class="jd-skill-list">${skills.map((s) => `<span class="jd-skill-tag">${esc(s)}</span>`).join("")}</div>
+                </div>
+              ` : ""}
+              ${sources.length ? `
+                <div class="ask-sources">
+                  <span class="pro-code-meta">Evidence</span>
+                  ${sources.map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" class="ask-source-link">${esc(s.title)}</a>`).join("")}
+                </div>
+              ` : ""}
+            </div>
+          `;
+        };
+        renderJd();
+        const form = modBody.querySelector("[data-pjd-form]");
+        const jdInput = form?.querySelector('[name="jd"]');
+        const submitBtn = modBody.querySelector("[data-pjd-submit]");
+        form?.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const text = String(jdInput?.value || "").trim();
+          if (text.length < 40 || this.jdPending) return;
+          this.jdPending = true;
+          this.jdResult = null;
+          if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.textContent = "…";
+          }
+          this.os.audio.playSfx("click");
+          renderJd();
+          try {
+            this.jdResult = await analyzeJobFitLive(text);
+          } catch (err) {
+            this.jdResult = { error: err instanceof Error ? err.message : "Job-fit analysis failed." };
+          } finally {
+            this.jdPending = false;
+            if (submitBtn) {
+              submitBtn.disabled = false;
+              submitBtn.textContent = "Analyze fit";
+            }
+            if (this.pgTab === "jd") renderJd();
+          }
         });
       } else {
         modBody.innerHTML = `
