@@ -21,7 +21,7 @@ import {
   mountTurnstile,
   formatRelativeAge,
 } from "./playground_api.js";
-import { PORTRAIT_MODES, PixelPortraitEngine } from "./dither.js";
+import { PixelPortraitEngine } from "./dither.js";
 import {
   QUEENS_BOARDS,
   QUEENS_PALETTE,
@@ -53,7 +53,6 @@ export class ProfessionalPortfolioView {
     this.container = container;
     this.os = os;
     this.theme = this.loadInitialTheme();
-    this.portraitMode = "real";
     this.projectCat = "All";
     this.archiveOpen = false;
     this.selectedSkill = null;
@@ -206,14 +205,6 @@ export class ProfessionalPortfolioView {
               <div class="pro-portrait-frame">
                 <canvas class="pro-portrait-canvas" width="240" height="240" aria-label="Portrait of ${esc(PROFILE.name)}"></canvas>
               </div>
-              <div class="pro-dither-strip" role="tablist" aria-label="Portrait rendering mode">
-                ${PORTRAIT_MODES.map((m) => `
-                  <button type="button" class="pro-dither-btn ${m.id === this.portraitMode ? "is-active" : ""}" data-pro-dither="${m.id}" role="tab" aria-selected="${m.id === this.portraitMode}">
-                    ${m.label}
-                  </button>
-                `).join("")}
-              </div>
-              <div class="pro-portrait-cap" data-pro-portrait-cap>24-bit photo</div>
             </aside>
           </section>
 
@@ -326,22 +317,7 @@ export class ProfessionalPortfolioView {
 
     // Portrait Bayer engine
     const canvas = this.container.querySelector(".pro-portrait-canvas");
-    const cap = this.container.querySelector("[data-pro-portrait-cap]");
-    proPortrait.render(canvas, this.portraitMode);
-    this.container.querySelectorAll("[data-pro-dither]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        this.portraitMode = btn.dataset.proDither;
-        this.os.audio.playSfx("click");
-        this.container.querySelectorAll("[data-pro-dither]").forEach((b) => {
-          const active = b.dataset.proDither === this.portraitMode;
-          b.classList.toggle("is-active", active);
-          b.setAttribute("aria-selected", String(active));
-        });
-        const def = PORTRAIT_MODES.find((m) => m.id === this.portraitMode);
-        if (cap && def) cap.textContent = def.meta.replaceAll(" · ", ", ");
-        proPortrait.render(canvas, this.portraitMode);
-      });
-    });
+    proPortrait.render(canvas, "real");
 
     this.renderWork();
     this.renderSkills();
