@@ -86,8 +86,12 @@ function boot() {
     wm.openApp(extraApp);
   }
 
+  // Default: Pro mode for first-time visitors. OS mode is used for explicit
+  // ?mode=os or legacy OS deep links (/playground/*, /custom-pc, ?app=...).
   const initMode = params.get("mode");
-  if (initMode === "pro" || initMode === "doc") {
+  const hasOsDeepLink = Boolean(routeTarget) || Boolean(extraApp && extraApp !== "haris");
+  const wantsOs = initMode === "os" || (!initMode && hasOsDeepLink);
+  if (!wantsOs) {
     wm.setDocMode(true, { silent: true });
     const qTheme = params.get("theme");
     if (qTheme === "dark" || qTheme === "light") {

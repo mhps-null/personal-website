@@ -297,11 +297,11 @@ export class HarisWindowManager {
       this.docLayerEl.hidden = true;
     }
     this.syncGlobalSwitch();
-    // Sync shareable URL cleanly (?mode=pro for HRD / CV links!)
+    // Sync shareable URL cleanly: Pro is the default (clean URL), OS uses ?mode=os
     try {
       const url = new URL(window.location.href);
-      if (this.docMode) url.searchParams.set("mode", "pro");
-      else url.searchParams.delete("mode");
+      if (this.docMode) url.searchParams.delete("mode");
+      else url.searchParams.set("mode", "os");
       window.history.replaceState({}, "", url.toString());
     } catch {}
     if (!silent) this.audio.playSfx("click");
