@@ -21,7 +21,7 @@ import {
   mountTurnstile,
   formatRelativeAge,
 } from "./playground_api.js";
-import { PixelPortraitEngine } from "./dither.js";
+import { PortraitEngine } from "./portrait.js";
 import {
   QUEENS_BOARDS,
   QUEENS_PALETTE,
@@ -31,7 +31,7 @@ import {
 } from "./queens.js";
 import { renderProBrandMarkup } from "./logo_switcher.js";
 
-const proPortrait = new PixelPortraitEngine(PROFILE.avatar);
+const proPortrait = new PortraitEngine(PROFILE.avatar);
 const proHeatmap = generateHeatmapData();
 
 // Crisp 1:1 native pixel-art theme icons (zero blurry scaling, unmistakable silhouettes)
@@ -315,9 +315,9 @@ export class ProfessionalPortfolioView {
       this.copyEmail(e.currentTarget, `Copy ${PROFILE.email}`);
     });
 
-    // Portrait Bayer engine
+    // Portrait
     const canvas = this.container.querySelector(".pro-portrait-canvas");
-    proPortrait.render(canvas, "real");
+    proPortrait.render(canvas);
 
     this.renderWork();
     this.renderSkills();

@@ -18,7 +18,7 @@ import {
   mountTurnstile,
   formatRelativeAge,
 } from "./playground_api.js";
-import { PixelPortraitEngine } from "./dither.js";
+import { PortraitEngine } from "./portrait.js";
 import {
   QUEENS_BOARDS,
   QUEENS_PALETTE,
@@ -28,7 +28,7 @@ import {
 } from "./queens.js";
 import { TRACKS } from "./audio.js";
 
-const portraitEngine = new PixelPortraitEngine(PROFILE.avatar);
+const portraitEngine = new PortraitEngine(PROFILE.avatar);
 const heatmapCells = generateHeatmapData();
 
 function esc(str = "") {
@@ -52,7 +52,7 @@ export const APP_DEFS = {
     height: 484,
     rail: "left",
     dock: true,
-    desc: "Identity, live Bayer dither portrait & quick launch",
+    desc: "Identity, live portrait & quick launch",
   },
   projects: {
     id: "projects",
@@ -156,7 +156,7 @@ export const APP_DEFS = {
 };
 
 // =========================================================================
-// 1. HARIS.MD (EDITORIAL HERO + LIVE BIT-DEPTH BAYER PORTRAIT)
+// 1. HARIS.MD (EDITORIAL HERO + PORTRAIT)
 // =========================================================================
 function mountHarisApp(root, os) {
   root.innerHTML = `
@@ -210,7 +210,7 @@ function mountHarisApp(root, os) {
   `;
 
   const canvas = root.querySelector(".portrait-canvas");
-  portraitEngine.render(canvas, "real");
+  portraitEngine.render(canvas);
 
   root.querySelectorAll("[data-launch]").forEach((el) => {
     el.addEventListener("click", () => {
