@@ -21,7 +21,6 @@ import {
   mountTurnstile,
   formatRelativeAge,
 } from "./playground_api.js";
-import { PortraitEngine } from "./portrait.js";
 import {
   QUEENS_BOARDS,
   QUEENS_PALETTE,
@@ -31,7 +30,6 @@ import {
 } from "./queens.js";
 import { renderProBrandMarkup } from "./logo_switcher.js";
 
-const proPortrait = new PortraitEngine(PROFILE.avatar);
 const proHeatmap = generateHeatmapData();
 
 // Crisp 1:1 native pixel-art theme icons (zero blurry scaling, unmistakable silhouettes)
@@ -203,7 +201,7 @@ export class ProfessionalPortfolioView {
 
             <aside class="pro-portrait-wrap">
               <div class="pro-portrait-frame">
-                <canvas class="pro-portrait-canvas" width="240" height="240" aria-label="Portrait of ${esc(PROFILE.name)}"></canvas>
+                <img class="pro-portrait-img" src="${PROFILE.avatar}" srcset="/assets/haris-480.webp 480w, ${PROFILE.avatar} 1000w" sizes="340px" width="1000" height="1000" alt="Portrait of ${esc(PROFILE.name)}" decoding="async" />
               </div>
             </aside>
           </section>
@@ -314,10 +312,6 @@ export class ProfessionalPortfolioView {
     this.container.querySelector("[data-pro-copy-contact]")?.addEventListener("click", (e) => {
       this.copyEmail(e.currentTarget, `Copy ${PROFILE.email}`);
     });
-
-    // Portrait
-    const canvas = this.container.querySelector(".pro-portrait-canvas");
-    proPortrait.render(canvas);
 
     this.renderWork();
     this.renderSkills();

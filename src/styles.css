@@ -1129,11 +1129,11 @@ button {
   overflow: hidden;
 }
 
-.portrait-canvas {
+.portrait-img {
   width: 100%;
   height: 100%;
   display: block;
-  image-rendering: pixelated;
+  object-fit: cover;
 }
 
 .haris-affil {

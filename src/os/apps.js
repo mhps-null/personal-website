@@ -18,7 +18,6 @@ import {
   mountTurnstile,
   formatRelativeAge,
 } from "./playground_api.js";
-import { PortraitEngine } from "./portrait.js";
 import {
   QUEENS_BOARDS,
   QUEENS_PALETTE,
@@ -28,7 +27,6 @@ import {
 } from "./queens.js";
 import { TRACKS } from "./audio.js";
 
-const portraitEngine = new PortraitEngine(PROFILE.avatar);
 const heatmapCells = generateHeatmapData();
 
 function esc(str = "") {
@@ -164,7 +162,7 @@ function mountHarisApp(root, os) {
       <div class="haris-top">
         <div class="haris-portrait-col">
           <div class="portrait-frame">
-            <canvas class="portrait-canvas" width="240" height="240" aria-label="Portrait of ${esc(PROFILE.name)}"></canvas>
+            <img class="portrait-img" src="${PROFILE.avatar}" srcset="/assets/haris-480.webp 480w, ${PROFILE.avatar} 1000w" sizes="220px" width="1000" height="1000" alt="Portrait of ${esc(PROFILE.name)}" decoding="async" />
           </div>
         </div>
 
@@ -208,9 +206,6 @@ function mountHarisApp(root, os) {
       </div>
     </div>
   `;
-
-  const canvas = root.querySelector(".portrait-canvas");
-  portraitEngine.render(canvas);
 
   root.querySelectorAll("[data-launch]").forEach((el) => {
     el.addEventListener("click", () => {
@@ -1765,7 +1760,7 @@ export function renderCleanDocView(container, os) {
       </header>
 
       <section class="doc-hero">
-        <img src="${PROFILE.avatar}" alt="${esc(PROFILE.name)}" class="doc-avatar" />
+        <img src="${PROFILE.avatar}" srcset="/assets/haris-480.webp 480w, ${PROFILE.avatar} 1000w" sizes="124px" width="124" height="124" alt="${esc(PROFILE.name)}" class="doc-avatar" decoding="async" />
         <div>
           <div class="status-line mono-xs"><span class="status-dot"></span> ${esc(PROFILE.availability)} · ${esc(PROFILE.location)}</div>
           <h1 class="editorial-h1">${esc(PROFILE.name)}</h1>
