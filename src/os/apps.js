@@ -18,7 +18,7 @@ import {
   mountTurnstile,
   formatRelativeAge,
 } from "./playground_api.js";
-import { PORTRAIT_MODES, PixelPortraitEngine } from "./dither.js";
+import { PixelPortraitEngine } from "./dither.js";
 import {
   QUEENS_BOARDS,
   QUEENS_PALETTE,
@@ -159,20 +159,12 @@ export const APP_DEFS = {
 // 1. HARIS.MD (EDITORIAL HERO + LIVE BIT-DEPTH BAYER PORTRAIT)
 // =========================================================================
 function mountHarisApp(root, os) {
-  let activeMode = "real";
   root.innerHTML = `
     <div class="app-pad haris-layout">
       <div class="haris-top">
         <div class="haris-portrait-col">
           <div class="portrait-frame">
             <canvas class="portrait-canvas" width="240" height="240" aria-label="Portrait of ${esc(PROFILE.name)}"></canvas>
-          </div>
-          <div class="dither-tabs" role="tablist" aria-label="Portrait bit-depth mode">
-            ${PORTRAIT_MODES.map((m, i) => `
-              <button type="button" class="seg-btn ${i === 0 ? "is-active" : ""}" data-dither="${m.id}" role="tab" aria-selected="${i === 0}">
-                ${m.label}
-              </button>
-            `).join("")}
           </div>
         </div>
 
@@ -218,20 +210,7 @@ function mountHarisApp(root, os) {
   `;
 
   const canvas = root.querySelector(".portrait-canvas");
-  portraitEngine.render(canvas, activeMode);
-
-  root.querySelectorAll("[data-dither]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      activeMode = btn.dataset.dither;
-      os.audio.playSfx("click");
-      root.querySelectorAll("[data-dither]").forEach((b) => {
-        const active = b.dataset.dither === activeMode;
-        b.classList.toggle("is-active", active);
-        b.setAttribute("aria-selected", String(active));
-      });
-      portraitEngine.render(canvas, activeMode);
-    });
-  });
+  portraitEngine.render(canvas, "real");
 
   root.querySelectorAll("[data-launch]").forEach((el) => {
     el.addEventListener("click", () => {

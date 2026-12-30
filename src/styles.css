@@ -1136,23 +1136,6 @@ button {
   image-rendering: pixelated;
 }
 
-.dither-tabs {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  margin-top: 8px;
-  border: 1px solid var(--hairline);
-  background: var(--win-surface);
-}
-
-.dither-tabs .seg-btn {
-  padding: 4px 4px;
-  font-size: 10px;
-  border: 0;
-}
-
-.dither-tabs .seg-btn:nth-child(even) { border-left: 1px solid var(--hairline); }
-.dither-tabs .seg-btn:nth-child(n+3) { border-top: 1px solid var(--hairline); }
-
 .haris-affil {
   color: var(--ink-muted);
   margin-bottom: 4px;
@@ -4551,10 +4534,6 @@ html[data-sky="night"] .wdg-avail-badge.is-busy { color: #F59E0B; }
     width: min(100%, 220px);
     height: auto;
     aspect-ratio: 1 / 1;
-  }
-
-  .dither-tabs {
-    width: min(100%, 220px);
   }
 
   .haris-strip,
