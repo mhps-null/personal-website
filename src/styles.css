@@ -1116,14 +1116,14 @@ button {
 /* ---------- 1. Haris.md ---------- */
 .haris-top {
   display: grid;
-  grid-template-columns: 180px 1fr;
+  grid-template-columns: 220px 1fr;
   gap: 24px;
   align-items: start;
 }
 
 .portrait-frame {
-  width: 180px;
-  height: 180px;
+  width: 220px;
+  height: 220px;
   border: 1px solid var(--hairline);
   background: var(--win-surface);
   overflow: hidden;

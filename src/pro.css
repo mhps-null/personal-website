@@ -429,8 +429,8 @@
 /* ---------- Opening Hero ---------- */
 .pro-hero {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 268px;
-  gap: 56px;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 48px;
   align-items: start;
   padding-bottom: 64px;
   border-bottom: 1px solid var(--p-line);
@@ -504,12 +504,9 @@
   gap: 18px;
 }
 
-/* Portrait (clean 1px frame + flush bit-depth switcher below) */
+/* Portrait (clean 1px frame) */
 .pro-portrait-wrap {
   width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
 }
 
 .pro-portrait-frame {
@@ -1731,13 +1728,6 @@
 }
 
 /* ---------- Responsive Breakpoints (320px to 2560px) ---------- */
-@media (max-width: 960px) {
-  .pro-hero {
-    grid-template-columns: minmax(0, 1fr) 232px;
-    gap: 32px;
-  }
-}
-
 @media (max-width: 980px) {
   .pro-nav-inner { grid-template-columns: 1fr auto; }
   .pro-nav-links { display: none; }
@@ -1746,6 +1736,18 @@
 }
 
 @media (max-width: 920px) {
+  .pro-hero {
+    grid-template-columns: 1fr;
+    gap: 32px;
+    padding-bottom: 48px;
+  }
+
+  .pro-portrait-wrap {
+    width: 100%;
+    max-width: 340px;
+    margin-inline: auto;
+  }
+
   .pro-feature-row,
   .pro-feature-row.is-flipped,
   .pro-skill-row,
@@ -1770,18 +1772,6 @@
 }
 
 @media (max-width: 759px) {
-  .pro-hero {
-    grid-template-columns: 1fr;
-    gap: 32px;
-    padding-bottom: 48px;
-  }
-
-  .pro-portrait-wrap {
-    width: 100%;
-    max-width: 340px;
-    margin-inline: auto;
-  }
-
   .pro-more-projects {
     grid-template-columns: 1fr;
     gap: 36px;
